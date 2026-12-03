@@ -1,0 +1,3469 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SOLARIS BAY: LIVING HORIZON V2.0</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(11, 18, 32, 0.86);
+      --border: rgba(56, 189, 248, 0.35);
+      --accent: #38bdf8;
+      --accent2: #f59e0b;
+      --ok: #22c55e;
+      --err: #ef4444;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; }
+    #game-canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+
+    .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 40; background: radial-gradient(circle at 50% 30%, #111c33, #060911); }
+    .hidden { display: none !important; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; backdrop-filter: blur(10px); max-width: 520px; width: 92%; }
+    h1 { margin: 0 0 6px; letter-spacing: 2px; font-size: 28px; color: var(--accent); }
+    .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+    .btn { background: rgba(56, 189, 248, 0.14); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-weight: 600; cursor: pointer; transition: background 0.15s, border-color 0.15s; font-size: 13px; }
+    .btn:hover:not(:disabled) { background: rgba(56, 189, 248, 0.28); border-color: var(--accent); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #06101f; border-color: var(--accent); }
+    .btn-danger { border-color: var(--err); color: #fecaca; background: rgba(239, 68, 68, 0.16); }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .progress-track { width: 100%; height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; margin: 12px 0; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.15s; }
+
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+    .hud-box { position: absolute; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; pointer-events: auto; }
+    #hud-top-left { top: 14px; left: 14px; min-width: 220px; max-width: 310px; }
+    #hud-top-right { top: 14px; right: 14px; text-align: right; min-width: 210px; max-width: 320px; }
+    #hud-bottom-left { bottom: 14px; left: 14px; padding: 6px; }
+    #hud-bottom-right { bottom: 14px; right: 14px; min-width: 190px; }
+    #minimap-canvas { display: block; width: 168px; height: 168px; border-radius: 6px; background: #091321; }
+    #interaction-prompt { position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%); background: rgba(6, 12, 24, 0.9); border: 1px solid var(--accent); padding: 8px 16px; border-radius: 99px; font-size: 13px; font-weight: 600; pointer-events: none; z-index: 22; }
+    #toast-container { position: fixed; top: 82px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 50; pointer-events: none; }
+    .toast { background: rgba(10, 18, 34, 0.94); border-left: 3px solid var(--accent); padding: 8px 14px; border-radius: 6px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); }
+    .toast.err { border-left-color: var(--err); }
+    .toast.ok { border-left-color: var(--ok); }
+
+    #debug-overlay { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.78); border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; padding: 6px 10px; font-family: monospace; font-size: 11px; z-index: 35; pointer-events: none; white-space: pre; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 15, 0.68); display: flex; align-items: center; justify-content: center; z-index: 36; }
+    .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; width: min(700px, 94vw); max-height: 86vh; overflow-y: auto; }
+    .modal h2 { margin: 0 0 12px; font-size: 18px; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .item-card { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 8px; padding: 10px; font-size: 12px; }
+    label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    input[type="range"] { width: 150px; }
+
+    .mode-bar { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px; z-index: 30; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; max-width: 94vw; }
+
+    #mobile-controls { position: fixed; inset: 0; pointer-events: none; z-index: 25; }
+    #touch-stick-zone { position: absolute; bottom: 24px; left: 24px; width: 120px; height: 120px; border-radius: 50%; background: rgba(56,189,248,0.12); border: 1px solid var(--border); pointer-events: auto; touch-action: none; }
+    #touch-stick-knob { position: absolute; left: 40px; top: 40px; width: 40px; height: 40px; border-radius: 50%; background: rgba(56,189,248,0.6); }
+    #touch-actions { position: absolute; bottom: 24px; right: 24px; display: grid; grid-template-columns: repeat(2, 68px); gap: 8px; pointer-events: auto; }
+    #touch-actions button { height: 46px; font-size: 11px; padding: 4px; }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="boot-error-screen" class="screen hidden" role="alert">
+    <div class="card">
+      <h1 style="color: var(--err);">KHỞI ĐỘNG THẤT BẠI</h1>
+      <p id="boot-error-msg" class="sub"></p>
+      <p style="font-size:12px; color: var(--muted);">
+        Kiểm tra trình duyệt có hỗ trợ WebGL2, bật tăng tốc phần cứng và chạy qua <code>npm install &amp;&amp; npm run dev</code> (hoặc kết nối mạng nếu dùng bản HTML độc lập).
+      </p>
+    </div>
+  </div>
+
+  <div id="loading-screen" class="screen">
+    <div class="card">
+      <h1>SOLARIS BAY V2.0</h1>
+      <div id="loading-stage" class="sub">Đang kiểm tra WebGL2 và khởi tạo engine...</div>
+      <div class="progress-track"><div id="loading-bar" class="progress-fill"></div></div>
+      <div id="loading-pct" style="font-size:12px; color:var(--accent); text-align:right;">0%</div>
+    </div>
+  </div>
+
+  <div id="main-menu" class="screen hidden">
+    <div class="card">
+      <h1>SOLARIS BAY</h1>
+      <div class="sub">LIVING HORIZON — ENGINE V2.0</div>
+      <div class="stack">
+        <button id="btn-continue" class="btn btn-primary" disabled>Tiếp tục phiên chơi (Continue)</button>
+        <button id="btn-new-game" class="btn">Chơi mới (New Game)</button>
+        <button id="btn-menu-settings" class="btn">Cài đặt đồ họa &amp; Âm thanh</button>
+      </div>
+      <div id="save-meta-info" style="margin-top:12px; font-size:12px; color:var(--muted);"></div>
+    </div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div id="hud-top-left" class="hud-box">
+      <div style="font-weight:700; color:var(--accent);" id="hud-district">Financial Downtown</div>
+      <div style="font-size:12px; color:var(--muted);" id="hud-clock">08:30 • Nắng nhẹ</div>
+      <div style="margin-top:6px; font-size:12px;">
+        <span style="color:var(--accent2);" id="hud-mission-title">Nhiệm vụ: —</span><br/>
+        <span id="hud-mission-obj" style="color:var(--muted);">—</span>
+      </div>
+    </div>
+
+    <div id="hud-top-right" class="hud-box">
+      <div style="font-size:18px; font-weight:700; color:var(--ok);" id="hud-money">$2,500</div>
+      <div style="font-size:12px; color:var(--muted);">Danh tiếng: <span id="hud-rep">0</span> • Stamina: <span id="hud-stamina">100%</span></div>
+      <div style="margin-top:6px; font-size:11px; color:var(--muted);" id="hud-controls-hint">
+        WASD Di chuyển • F Vào/Ra xe • E Tương tác • Tab Điện thoại • B Builder • R Replay • P Photo • F8 Director • F3 Debug • Esc Menu
+      </div>
+    </div>
+
+    <div id="hud-bottom-left" class="hud-box">
+      <canvas id="minimap-canvas" width="168" height="168"></canvas>
+    </div>
+
+    <div id="hud-bottom-right" class="hud-box">
+      <div id="hud-vehicle-name" style="font-weight:700;">Đi bộ</div>
+      <div style="font-size:20px; font-weight:700;" id="hud-speed">0 km/h</div>
+      <div id="hud-race-info" class="hidden" style="margin-top:6px; font-size:12px; color:var(--accent2);"></div>
+    </div>
+  </div>
+
+  <div id="interaction-prompt" class="hidden"></div>
+  <div id="debug-overlay" class="hidden"></div>
+  <div id="toast-container"></div>
+
+  <div id="pause-modal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:400px;">
+      <h2>TẠM DỪNG</h2>
+      <div class="stack">
+        <button id="btn-resume" class="btn btn-primary">Tiếp tục</button>
+        <button id="btn-manual-save" class="btn">Lưu tiến trình thủ công</button>
+        <button id="btn-open-settings" class="btn">Cài đặt</button>
+        <button id="btn-return-menu" class="btn btn-danger">Về Menu chính</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="phone-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2>
+        <span>SOLARIS OS — ĐIỆN THOẠI</span>
+        <button class="btn" id="btn-close-phone">Đóng (Tab)</button>
+      </h2>
+      <div class="row" style="margin-bottom:12px;">
+        <button class="btn phone-tab" data-tab="missions">Nhiệm vụ</button>
+        <button class="btn phone-tab" data-tab="garage">Garage</button>
+        <button class="btn phone-tab" data-tab="business">Kinh doanh &amp; Nhà</button>
+        <button class="btn phone-tab" data-tab="skills">Kỹ năng</button>
+        <button class="btn phone-tab" data-tab="race">Đua xe</button>
+        <button class="btn phone-tab" data-tab="wardrobe">Trang phục</button>
+      </div>
+      <div id="phone-content"></div>
+    </div>
+  </div>
+
+  <div id="dialogue-modal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:540px;">
+      <h2 id="dlg-npc-name">NPC</h2>
+      <p id="dlg-text" style="font-size:14px; line-height:1.5;"></p>
+      <div id="dlg-choices" class="stack"></div>
+    </div>
+  </div>
+
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:460px;">
+      <h2><span>CÀI ĐẶT</span><button class="btn" id="btn-close-settings">Đóng</button></h2>
+      <div class="stack">
+        <label>Chất lượng đồ họa
+          <select id="set-quality" class="btn">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="ultra">Ultra</option>
+          </select>
+        </label>
+        <label>Tự động điều chỉnh chất lượng (Adaptive)
+          <input type="checkbox" id="set-adaptive" />
+        </label>
+        <label>Độ nhạy Camera <input type="range" id="set-cam-sens" min="0.3" max="2.5" step="0.1" /></label>
+        <label>Âm lượng tổng (Master) <input type="range" id="set-vol-master" min="0" max="1" step="0.05" /></label>
+        <label>Âm lượng nhạc nền <input type="range" id="set-vol-music" min="0" max="1" step="0.05" /></label>
+        <label>Âm lượng hiệu ứng (SFX) <input type="range" id="set-vol-sfx" min="0" max="1" step="0.05" /></label>
+        <label>Âm lượng môi trường <input type="range" id="set-vol-env" min="0" max="1" step="0.05" /></label>
+        <button id="btn-save-settings" class="btn btn-primary">Áp dụng &amp; Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="builder-bar" class="mode-bar hidden">
+    <strong style="color:var(--accent);">BUILDER</strong>
+    <select id="builder-type" class="btn">
+      <option value="ramp">Dốc nhảy (Collider)</option>
+      <option value="boost">Bệ tăng tốc (Trigger)</option>
+      <option value="lamp">Đèn đường (Chiếu sáng)</option>
+      <option value="turbine">Tua-bin gió (Quay)</option>
+      <option value="pavilion">Trạm nghỉ ven biển</option>
+    </select>
+    <button id="btn-builder-rot" class="btn">Xoay 45° (Q)</button>
+    <button id="btn-builder-snap" class="btn">Grid Snap: BẬT</button>
+    <button id="btn-builder-place" class="btn btn-primary">Đặt (Click)</button>
+    <button id="btn-builder-delete" class="btn btn-danger">Xóa gần nhất (X)</button>
+    <button id="btn-builder-undo" class="btn">Undo (Z)</button>
+    <button id="btn-builder-redo" class="btn">Redo (Y)</button>
+    <button id="btn-builder-exit" class="btn">Thoát (B)</button>
+  </div>
+
+  <div id="replay-bar" class="mode-bar hidden">
+    <strong style="color:var(--accent2);">REPLAY 15s</strong>
+    <button id="btn-replay-toggle" class="btn btn-primary">Tạm dừng</button>
+    <input type="range" id="replay-scrub" min="0" max="1" step="0.005" value="0" style="width:180px;" />
+    <span id="replay-time" style="font-size:12px; font-family:monospace;">0.0s / 0.0s</span>
+    <select id="replay-speed" class="btn">
+      <option value="0.25">0.25x</option>
+      <option value="0.5">0.5x</option>
+      <option value="1" selected>1.0x</option>
+      <option value="2">2.0x</option>
+    </select>
+    <button id="btn-replay-exit" class="btn btn-danger">Thoát (R)</button>
+  </div>
+
+  <div id="photo-bar" class="mode-bar hidden">
+    <strong style="color:var(--accent);">PHOTO MODE</strong>
+    <label>FOV <input type="range" id="photo-fov" min="25" max="100" step="1" value="60" style="width:90px;" /></label>
+    <label>Roll <input type="range" id="photo-roll" min="-30" max="30" step="1" value="0" style="width:80px;" /></label>
+    <label>Exposure <input type="range" id="photo-exp" min="0.5" max="2.0" step="0.05" value="1.1" style="width:90px;" /></label>
+    <button id="btn-photo-capture" class="btn btn-primary">Chụp PNG</button>
+    <button id="btn-photo-exit" class="btn">Thoát (P)</button>
+  </div>
+
+  <div id="director-bar" class="mode-bar hidden">
+    <strong style="color:#a855f7;">DIRECTOR MODE</strong>
+    <span id="director-kf-count" style="font-size:12px; color:var(--muted);">Keyframes: 0</span>
+    <button id="btn-dir-add-kf" class="btn">Thêm Keyframe (K)</button>
+    <button id="btn-dir-clear-kf" class="btn">Xóa Keyframes</button>
+    <label>Thời lượng <input type="range" id="dir-duration" min="3" max="20" step="1" value="8" style="width:80px;" /></label>
+    <button id="btn-dir-play" class="btn btn-primary">Phát Cinematic</button>
+    <button id="btn-dir-record" class="btn">Quay WebM</button>
+    <button id="btn-dir-exit" class="btn btn-danger">Thoát (F8)</button>
+  </div>
+
+  <div id="mobile-controls" class="hidden">
+    <div id="touch-stick-zone"><div id="touch-stick-knob"></div></div>
+    <div id="touch-actions">
+      <button id="m-btn-jump" class="btn">Nhảy</button>
+      <button id="m-btn-interact" class="btn">Tương tác</button>
+      <button id="m-btn-vehicle" class="btn">Vào/Ra xe</button>
+      <button id="m-btn-phone" class="btn">Điện thoại</button>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('error', function(e) {
+      var loading = document.getElementById('loading-screen');
+      if (loading && !loading.classList.contains('hidden')) {
+        loading.classList.add('hidden');
+        document.getElementById('boot-error-msg').textContent = 'Không thể tải thư viện Three.js hoặc gặp lỗi khởi động: ' + (e.message || 'Lỗi mạng/WebGL');
+        document.getElementById('boot-error-screen').classList.remove('hidden');
+      }
+    });
+  </script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ===== src/config/GameConfig.js =====
+const GAME_VERSION = '2.0.0';
+const SAVE_VERSION = 2;
+const WORLD_SEED = 20260723;
+const WORLD_SIZE = 800;
+const WATER_LEVEL = 0.0;
+
+const QUALITY_PRESETS = {
+  low:    { label: 'Low',    pixelRatio: 0.75, shadowMap: 512,  bloom: false, drawDist: 280, maxBuilt: 30,  shadows: false },
+  medium: { label: 'Medium', pixelRatio: 1.0,  shadowMap: 1024, bloom: true,  drawDist: 400, maxBuilt: 60,  shadows: true },
+  high:   { label: 'High',   pixelRatio: 1.5,  shadowMap: 2048, bloom: true,  drawDist: 540, maxBuilt: 90,  shadows: true },
+  ultra:  { label: 'Ultra',  pixelRatio: 2.0,  shadowMap: 2048, bloom: true,  drawDist: 700, maxBuilt: 120, shadows: true },
+};
+
+const VEHICLE_SPECS = {
+  sport: { name: 'Apex V12',      type: 'sport', price: 8000,  maxSpeed: 42, accel: 24, turn: 2.3,  color: '#ef4444', length: 4.5, width: 2.0,  raceEligible: true },
+  sedan: { name: 'Solara GT',     type: 'sedan', price: 3500,  maxSpeed: 31, accel: 16, turn: 2.1,  color: '#38bdf8', length: 4.4, width: 1.9,  raceEligible: true },
+  suv:   { name: 'Titan 4x4',     type: 'suv',   price: 5200,  maxSpeed: 28, accel: 15, turn: 1.85, color: '#10b981', length: 4.8, width: 2.15, raceEligible: true },
+  truck: { name: 'Hauler X8',     type: 'truck', price: 6800,  maxSpeed: 22, accel: 10, turn: 1.4,  color: '#f59e0b', length: 6.4, width: 2.4,  raceEligible: false },
+  moto:  { name: 'Viper R1',      type: 'moto',  price: 2900,  maxSpeed: 39, accel: 26, turn: 2.8,  color: '#a855f7', length: 2.3, width: 0.9,  raceEligible: true },
+  boat:  { name: 'WaveRunner 32', type: 'boat',  price: 7500,  maxSpeed: 30, accel: 14, turn: 1.9,  color: '#06b6d4', length: 5.5, width: 2.2,  raceEligible: false },
+  vtol:  { name: 'Aether VTOL',   type: 'vtol',  price: 15000, maxSpeed: 46, accel: 22, turn: 2.0,  color: '#e2e8f0', length: 5.2, width: 4.6,  raceEligible: false },
+};
+
+const OUTFITS = [
+  { id: 'coastal',  name: 'Solaris Vanguard', shirt: '#0284c7', pants: '#1e293b' },
+  { id: 'midnight', name: 'Midnight Operative', shirt: '#18181b', pants: '#09090b' },
+  { id: 'sunset',   name: 'Marina Resort', shirt: '#f97316', pants: '#e2e8f0' },
+  { id: 'emerald',  name: 'Ridge Explorer', shirt: '#059669', pants: '#334155' },
+  { id: 'crimson',  name: 'Apex Racer', shirt: '#dc2626', pants: '#111827' },
+];
+
+const BUSINESS_CATALOG = [
+  { id: 'biz_cafe',   name: 'Quán Cà Phê Ven Biển',     price: 2000, incomePerMin: 350 },
+  { id: 'biz_marina', name: 'Bến Du Thuyền Palm',       price: 5500, incomePerMin: 900 },
+  { id: 'biz_solar',  name: 'Trạm Năng Lượng Mặt Trời', price: 9500, incomePerMin: 1650 },
+];
+
+const PROPERTY_CATALOG = [
+  { id: 'prop_loft',  name: 'Căn hộ Sunset Loft',      price: 4200,  pos: { x: -165, z: -15 } },
+  { id: 'prop_villa', name: 'Biệt thự Emerald Ridge',  price: 11000, pos: { x: 25,   z: -185 } },
+];
+
+// ===== src/core/EventBus.js =====
+class EventBus {
+  constructor() {
+    this.listeners = new Map();
+  }
+
+  on(event, handler) {
+    if (!this.listeners.has(event)) this.listeners.set(event, new Set());
+    this.listeners.get(event).add(handler);
+    return () => this.off(event, handler);
+  }
+
+  off(event, handler) {
+    this.listeners.get(event)?.delete(handler);
+  }
+
+  emit(event, payload) {
+    const set = this.listeners.get(event);
+    if (!set) return;
+    for (const fn of [...set]) {
+      try {
+        fn(payload);
+      } catch (err) {
+        console.error(`[EventBus] Listener error on "${event}":`, err);
+      }
+    }
+  }
+
+  clear() {
+    this.listeners.clear();
+  }
+}
+
+const GameMode = Object.freeze({
+  BOOT: 'BOOT',
+  MENU: 'MENU',
+  PLAYING: 'PLAYING',
+  PAUSED: 'PAUSED',
+  PHONE: 'PHONE',
+  DIALOGUE: 'DIALOGUE',
+  SETTINGS: 'SETTINGS',
+  BUILDER: 'BUILDER',
+  REPLAY: 'REPLAY',
+  PHOTO: 'PHOTO',
+  DIRECTOR: 'DIRECTOR',
+});
+
+class FrameClock {
+  constructor(fixedStep = 1 / 60, maxSubSteps = 4) {
+    this.fixedStep = fixedStep;
+    this.maxSubSteps = maxSubSteps;
+    this.accumulator = 0;
+    this.lastTime = 0;
+    this.simTime = 0;
+    this.rawDelta = 0.016;
+    this.fpsSamples = [];
+    this.fps = 60;
+    this.frameTimeMs = 16.6;
+  }
+
+  reset(nowMs = performance.now()) {
+    this.lastTime = nowMs;
+    this.accumulator = 0;
+    this.fpsSamples.length = 0;
+  }
+
+  tick(nowMs, isSimRunning, onFixedStep) {
+    if (!this.lastTime) this.lastTime = nowMs;
+    const rawMs = Math.max(0.1, nowMs - this.lastTime);
+    this.lastTime = nowMs;
+
+    // Real unclamped frame time for accurate FPS counter
+    this.frameTimeMs = rawMs;
+    this.fpsSamples.push(rawMs);
+    if (this.fpsSamples.length > 30) this.fpsSamples.shift();
+    const avgMs = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
+    this.fps = 1000 / Math.max(0.1, avgMs);
+
+    this.rawDelta = Math.min(0.1, rawMs / 1000);
+
+    if (isSimRunning) {
+      this.accumulator += this.rawDelta;
+      let steps = 0;
+      while (this.accumulator >= this.fixedStep && steps < this.maxSubSteps) {
+        onFixedStep(this.fixedStep, this.simTime);
+        this.simTime += this.fixedStep;
+        this.accumulator -= this.fixedStep;
+        steps++;
+      }
+      if (steps === this.maxSubSteps) this.accumulator = 0;
+    }
+
+    return {
+      alpha: this.accumulator / this.fixedStep,
+      renderDt: this.rawDelta,
+      fps: this.fps,
+      frameTimeMs: this.frameTimeMs,
+    };
+  }
+}
+
+// ===== src/persistence/SaveSystem.js =====
+
+const SAVE_KEYS = {
+  PRIMARY: 'solaris_bay_v2_save',
+  BACKUP: 'solaris_bay_v2_save_backup',
+  LEGACY_V1: 'solaris_bay_save_v1',
+};
+
+function createDefaultSaveData() {
+  return {
+    version: SAVE_VERSION,
+    savedAt: Date.now(),
+    player: {
+      pos: { x: 0, y: 3.2, z: 22 },
+      yaw: Math.PI,
+      money: 2500,
+      reputation: 0,
+      stamina: 100,
+      outfit: 'coastal',
+      skills: { driving: 1, stamina: 1, negotiation: 1, engineering: 1 },
+    },
+    world: {
+      timeOfDay: 8.5,
+      weather: 'clear',
+      cityDecision: null,
+      collectedIds: [],
+      builtObjects: [],
+    },
+    vehicles: {
+      ownedIds: ['sedan_01', 'sport_01'],
+      activeVehicleId: null,
+      garage: {
+        sedan_01: { type: 'sedan', color: '#38bdf8', upgradeLevel: 1, pos: { x: 10, y: 2.5, z: 24 }, yaw: 0 },
+        sport_01: { type: 'sport', color: '#ef4444', upgradeLevel: 1, pos: { x: -12, y: 2.5, z: 24 }, yaw: 0 },
+      },
+    },
+    missions: {
+      states: {},
+      progress: {},
+      activeMissionId: 'm_01_welcome',
+      completedIds: [],
+      claimedRewardIds: [],
+    },
+    npcs: {
+      memory: {},
+      relations: { elena: 0, marco: 0, aria: 0 },
+    },
+    economy: {
+      ownedBusinesses: [],
+      ownedProperties: [],
+      raceBestTimes: {},
+    },
+    settings: {
+      quality: 'medium',
+      adaptiveQuality: true,
+      cameraSensitivity: 1.0,
+      volumes: { master: 0.7, music: 0.45, sfx: 0.75, env: 0.55 },
+    },
+  };
+}
+
+function validateSaveData(data) {
+  if (!data || typeof data !== 'object') return false;
+  if (data.version !== SAVE_VERSION) return false;
+  const p = data.player;
+  if (!p || !p.pos || !Number.isFinite(p.pos.x) || !Number.isFinite(p.pos.y) || !Number.isFinite(p.pos.z)) return false;
+  if (typeof p.money !== 'number' || !Number.isFinite(p.money)) return false;
+  if (!data.world || !Array.isArray(data.world.collectedIds) || !Array.isArray(data.world.builtObjects)) return false;
+  if (!data.missions || !Array.isArray(data.missions.claimedRewardIds)) return false;
+  if (!data.vehicles || !Array.isArray(data.vehicles.ownedIds) || !data.vehicles.garage) return false;
+  if (!data.settings || !data.settings.volumes) return false;
+  return true;
+}
+
+function migrateFromV1(v1Raw) {
+  const base = createDefaultSaveData();
+  if (!v1Raw || typeof v1Raw !== 'object') return base;
+
+  if (typeof v1Raw.money === 'number' && Number.isFinite(v1Raw.money)) base.player.money = v1Raw.money;
+  if (typeof v1Raw.rep === 'number' && Number.isFinite(v1Raw.rep)) base.player.reputation = v1Raw.rep;
+  if (typeof v1Raw.reputation === 'number' && Number.isFinite(v1Raw.reputation)) base.player.reputation = v1Raw.reputation;
+  if (v1Raw.playerPos && Number.isFinite(v1Raw.playerPos.x) && Number.isFinite(v1Raw.playerPos.z)) {
+    base.player.pos = { x: v1Raw.playerPos.x, y: Number.isFinite(v1Raw.playerPos.y) ? v1Raw.playerPos.y : 3.2, z: v1Raw.playerPos.z };
+  }
+  if (Array.isArray(v1Raw.collected)) base.world.collectedIds = [...new Set(v1Raw.collected)];
+  if (Array.isArray(v1Raw.collectedCores)) base.world.collectedIds = [...new Set(v1Raw.collectedCores)];
+  if (Array.isArray(v1Raw.built)) base.world.builtObjects = v1Raw.built.filter((b) => b && b.type && b.pos);
+  if (typeof v1Raw.time === 'number' && Number.isFinite(v1Raw.time)) base.world.timeOfDay = ((v1Raw.time % 24) + 24) % 24;
+  return base;
+}
+
+class SaveSystem {
+  constructor(storage = null) {
+    this.storage = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+  }
+
+  hasAnySave() {
+    if (!this.storage) return false;
+    try {
+      return Boolean(
+        this.storage.getItem(SAVE_KEYS.PRIMARY) ||
+        this.storage.getItem(SAVE_KEYS.BACKUP) ||
+        this.storage.getItem(SAVE_KEYS.LEGACY_V1)
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  getSummary() {
+    const res = this.load();
+    if (!res.ok) return null;
+    return {
+      savedAt: res.data.savedAt,
+      money: res.data.player.money,
+      reputation: res.data.player.reputation,
+      completedMissions: res.data.missions.completedIds.length,
+      recoveredFrom: res.source,
+    };
+  }
+
+  save(data) {
+    if (!this.storage) return { ok: false, error: 'LocalStorage không khả dụng.' };
+    if (!validateSaveData(data)) {
+      return { ok: false, error: 'Dữ liệu lưu không đạt kiểm định schema V2.' };
+    }
+    const payload = JSON.stringify({ ...data, savedAt: Date.now() });
+    try {
+      const existing = this.storage.getItem(SAVE_KEYS.PRIMARY);
+      if (existing) {
+        try {
+          if (validateSaveData(JSON.parse(existing))) {
+            this.storage.setItem(SAVE_KEYS.BACKUP, existing);
+          }
+        } catch {
+          // ignore corrupt primary
+        }
+      }
+      this.storage.setItem(SAVE_KEYS.PRIMARY, payload);
+      const verify = this.storage.getItem(SAVE_KEYS.PRIMARY);
+      if (verify !== payload) return { ok: false, error: 'Xác minh đọc ngược bộ nhớ thất bại.' };
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: `Lỗi lưu LocalStorage: ${err.message}` };
+    }
+  }
+
+  load() {
+    if (!this.storage) return { ok: false, data: createDefaultSaveData(), source: 'no_storage' };
+    const tryParse = (key) => {
+      try {
+        const raw = this.storage.getItem(key);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    };
+
+    const primary = tryParse(SAVE_KEYS.PRIMARY);
+    if (validateSaveData(primary)) return { ok: true, data: primary, source: 'primary' };
+
+    const backup = tryParse(SAVE_KEYS.BACKUP);
+    if (validateSaveData(backup)) {
+      this.save(backup);
+      return { ok: true, data: backup, source: 'backup' };
+    }
+
+    const legacy = tryParse(SAVE_KEYS.LEGACY_V1);
+    if (legacy) {
+      const migrated = migrateFromV1(legacy);
+      this.save(migrated);
+      return { ok: true, data: migrated, source: 'migrated_v1' };
+    }
+
+    return { ok: false, data: createDefaultSaveData(), source: 'corrupt_fallback' };
+  }
+
+  clearAll() {
+    if (!this.storage) return;
+    try {
+      this.storage.removeItem(SAVE_KEYS.PRIMARY);
+      this.storage.removeItem(SAVE_KEYS.BACKUP);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+// ===== src/world/WorldData.js =====
+
+
+function createSeededRandom(seed = WORLD_SEED) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const DISTRICTS = [
+  { id: 'downtown',    name: 'Financial Downtown', x: 0,    z: 0,    radius: 130, color: '#38bdf8', ambientFreq: 140 },
+  { id: 'marina',      name: 'Palm Marina',        x: 0,    z: 195,  radius: 115, color: '#06b6d4', ambientFreq: 95 },
+  { id: 'residential', name: 'Sunset Residential', x: -185, z: -20,  radius: 120, color: '#f59e0b', ambientFreq: 120 },
+  { id: 'port',        name: 'Port Solaris',       x: 195,  z: 155,  radius: 115, color: '#64748b', ambientFreq: 85 },
+  { id: 'ironworks',   name: 'Ironworks',          x: 195,  z: -140, radius: 120, color: '#ea580c', ambientFreq: 110 },
+  { id: 'airport',     name: 'Solaris Airport',    x: -205, z: -210, radius: 135, color: '#818cf8', ambientFreq: 165 },
+  { id: 'ridge',       name: 'Emerald Ridge',      x: 15,   z: -235, radius: 140, color: '#22c55e', ambientFreq: 105 },
+];
+
+const ROAD_CORRIDORS = [
+  { axis: 'z', coord: 0,    min: -260, max: 210, width: 16 },
+  { axis: 'x', coord: 0,    min: -240, max: 240, width: 16 },
+  { axis: 'x', coord: 120,  min: -210, max: 210, width: 14 },
+  { axis: 'x', coord: -120, min: -220, max: 210, width: 14 },
+  { axis: 'z', coord: 140,  min: -160, max: 180, width: 14 },
+  { axis: 'z', coord: -140, min: -200, max: 160, width: 14 },
+];
+
+const ROAD_GRAPH_NODES = [
+  { id: 0, x: -140, z: -120, neighbors: [1, 3] },
+  { id: 1, x: 0,    z: -120, neighbors: [0, 2, 4] },
+  { id: 2, x: 140,  z: -120, neighbors: [1, 5] },
+  { id: 3, x: -140, z: 0,    neighbors: [0, 4, 6] },
+  { id: 4, x: 0,    z: 0,    neighbors: [1, 3, 5, 7] },
+  { id: 5, x: 140,  z: 0,    neighbors: [2, 4, 8] },
+  { id: 6, x: -140, z: 120,  neighbors: [3, 7] },
+  { id: 7, x: 0,    z: 120,  neighbors: [4, 6, 8] },
+  { id: 8, x: 140,  z: 120,  neighbors: [5, 7] },
+];
+
+function distanceToRoadCorridor(x, z) {
+  let best = Infinity;
+  for (const r of ROAD_CORRIDORS) {
+    if (r.axis === 'x') {
+      if (x >= r.min - 10 && x <= r.max + 10) {
+        best = Math.min(best, Math.abs(z - r.coord) - r.width * 0.5);
+      }
+    } else {
+      if (z >= r.min - 10 && z <= r.max + 10) {
+        best = Math.min(best, Math.abs(x - r.coord) - r.width * 0.5);
+      }
+    }
+  }
+  return best;
+}
+
+function getTerrainHeight(x, z) {
+  if (z > 225) return -3.2;
+  let coastFactor = 1.0;
+  if (z > 160) {
+    coastFactor = Math.max(0, 1 - (z - 160) / 65);
+  }
+
+  const ridgeDist = Math.hypot(x - 15, z + 245);
+  const ridgeHill = Math.max(0, 1 - ridgeDist / 145) * 18.0;
+
+  const wave = Math.sin(x * 0.015) * Math.cos(z * 0.015) * 2.2 + Math.sin((x + z) * 0.008) * 1.4;
+  let rawH = (2.2 + wave + ridgeHill) * coastFactor + (1 - coastFactor) * -2.8;
+
+  if (x < -140 && z < -140) rawH = 2.4;
+
+  const roadDist = distanceToRoadCorridor(x, z);
+  const roadTargetH = z > 155 ? 1.8 : 2.35 + Math.max(0, (-z - 120) * 0.035);
+  if (roadDist <= 0) return roadTargetH;
+  if (roadDist < 12) {
+    const t = roadDist / 12;
+    const smooth = t * t * (3 - 2 * t);
+    return roadTargetH * (1 - smooth) + rawH * smooth;
+  }
+
+  return rawH;
+}
+
+function getDistrictAt(x, z) {
+  let nearest = DISTRICTS[0];
+  let best = Infinity;
+  for (const d of DISTRICTS) {
+    const dist = Math.hypot(x - d.x, z - d.z);
+    if (dist < best) {
+      best = dist;
+      nearest = d;
+    }
+  }
+  return nearest;
+}
+
+const RACE_CHECKPOINTS = [
+  { x: 0,    z: 120,  radius: 14 },
+  { x: 140,  z: 120,  radius: 14 },
+  { x: 140,  z: 0,    radius: 14 },
+  { x: 140,  z: -120, radius: 14 },
+  { x: 0,    z: -120, radius: 14 },
+  { x: -140, z: -120, radius: 14 },
+  { x: -140, z: 0,    radius: 14 },
+  { x: -140, z: 120,  radius: 14 },
+];
+
+// ===== src/missions/MissionManager.js =====
+const MissionState = Object.freeze({
+  LOCKED: 'LOCKED',
+  AVAILABLE: 'AVAILABLE',
+  ACTIVE: 'ACTIVE',
+  COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED',
+});
+
+const MISSION_CATALOG = [
+  {
+    id: 'm_01_welcome',
+    title: 'Chương 1: Khởi đầu tại Solaris Bay',
+    description: 'Gặp Kiến trúc sư Elena tại Quảng trường trung tâm để định hướng quy hoạch thành phố.',
+    unlockRequires: [],
+    objectives: [{ id: 'talk_elena', text: 'Nói chuyện với Elena tại Financial Downtown', targetPos: { x: 18, z: 18 } }],
+    reward: { money: 1500, rep: 25 },
+    nextMissionId: 'm_02_marina_race',
+    repeatable: false,
+  },
+  {
+    id: 'm_02_marina_race',
+    title: 'Chương 2: Giải đua ven biển Solaris',
+    description: 'Lái xe thể thao hoặc sedan hoàn thành 1 vòng đua Solaris Circuit ở vị trí Top 2.',
+    unlockRequires: ['m_01_welcome'],
+    objectives: [{ id: 'finish_race_top2', text: 'Hoàn thành giải đua Solaris Circuit (Top 2)', targetPos: { x: 0, z: 120 } }],
+    reward: { money: 3200, rep: 45 },
+    nextMissionId: 'm_03_marco_business',
+    repeatable: false,
+  },
+  {
+    id: 'm_03_marco_business',
+    title: 'Chương 3: Đế chế kinh tế Marco',
+    description: 'Gặp Marco và đầu tư mua ít nhất 1 doanh nghiệp bằng Solaris OS (Tab).',
+    unlockRequires: ['m_02_marina_race'],
+    objectives: [
+      { id: 'talk_marco', text: 'Gặp Marco tại Palm Marina', targetPos: { x: -24, z: 145 } },
+      { id: 'own_business', text: 'Mua 1 doanh nghiệp trong ứng dụng Kinh doanh', targetPos: { x: -24, z: 145 } },
+    ],
+    reward: { money: 4500, rep: 60 },
+    nextMissionId: 'm_04_aria_flight',
+    repeatable: false,
+  },
+  {
+    id: 'm_04_aria_flight',
+    title: 'Chương 4: Thử thách không phận Aether',
+    description: 'Gặp Kỹ sư Aria, điều khiển Aether VTOL đạt độ cao trên 45m phía trên Emerald Ridge.',
+    unlockRequires: ['m_03_marco_business'],
+    objectives: [
+      { id: 'talk_aria', text: 'Gặp Aria tại Solaris Airport', targetPos: { x: -165, z: -155 } },
+      { id: 'vtol_altitude', text: 'Bay Aether VTOL đạt độ cao trên 45m tại Emerald Ridge', targetPos: { x: 15, z: -210 } },
+    ],
+    reward: { money: 6500, rep: 100 },
+    nextMissionId: null,
+    repeatable: false,
+  },
+];
+
+class MissionManager {
+  constructor(eventBus) {
+    this.bus = eventBus;
+    this.reset();
+  }
+
+  reset() {
+    this.states = {};
+    this.progress = {};
+    this.completedIds = new Set();
+    this.claimedRewardIds = new Set();
+    this.activeMissionId = 'm_01_welcome';
+
+    for (const m of MISSION_CATALOG) {
+      this.states[m.id] = m.unlockRequires.length === 0 ? MissionState.ACTIVE : MissionState.LOCKED;
+      this.progress[m.id] = {};
+      for (const obj of m.objectives) this.progress[m.id][obj.id] = false;
+    }
+  }
+
+  serialize() {
+    return {
+      states: { ...this.states },
+      progress: JSON.parse(JSON.stringify(this.progress)),
+      activeMissionId: this.activeMissionId,
+      completedIds: [...this.completedIds],
+      claimedRewardIds: [...this.claimedRewardIds],
+    };
+  }
+
+  hydrate(saved) {
+    this.reset();
+    if (!saved) return;
+    if (saved.states) Object.assign(this.states, saved.states);
+    if (saved.progress) {
+      for (const [mid, p] of Object.entries(saved.progress)) {
+        if (this.progress[mid]) Object.assign(this.progress[mid], p);
+      }
+    }
+    this.completedIds = new Set(saved.completedIds || []);
+    this.claimedRewardIds = new Set(saved.claimedRewardIds || []);
+    this.activeMissionId = saved.activeMissionId || null;
+    this.refreshUnlocks();
+  }
+
+  getActiveMission() {
+    return MISSION_CATALOG.find((m) => m.id === this.activeMissionId) || null;
+  }
+
+  getCurrentObjective() {
+    const m = this.getActiveMission();
+    if (!m) return null;
+    return m.objectives.find((o) => !this.progress[m.id]?.[o.id]) || null;
+  }
+
+  refreshUnlocks() {
+    for (const m of MISSION_CATALOG) {
+      if (this.states[m.id] === MissionState.LOCKED) {
+        const ready = m.unlockRequires.every((req) => this.completedIds.has(req));
+        if (ready) this.states[m.id] = MissionState.AVAILABLE;
+      }
+    }
+    if (!this.activeMissionId || this.states[this.activeMissionId] === MissionState.COMPLETED) {
+      const next = MISSION_CATALOG.find((m) => this.states[m.id] === MissionState.AVAILABLE);
+      if (next) {
+        this.states[next.id] = MissionState.ACTIVE;
+        this.activeMissionId = next.id;
+      } else {
+        this.activeMissionId = null;
+      }
+    }
+  }
+
+  completeObjective(objectiveId) {
+    const active = this.getActiveMission();
+    if (!active) return null;
+    if (!(objectiveId in this.progress[active.id])) return null;
+    if (this.progress[active.id][objectiveId]) return null;
+
+    this.progress[active.id][objectiveId] = true;
+    const allDone = active.objectives.every((o) => this.progress[active.id][o.id]);
+
+    if (!allDone) {
+      this.bus.emit('mission:updated', { mission: active });
+      return { missionCompleted: false };
+    }
+
+    this.states[active.id] = MissionState.COMPLETED;
+    this.completedIds.add(active.id);
+
+    let grantedReward = null;
+    if (active.repeatable || !this.claimedRewardIds.has(active.id)) {
+      this.claimedRewardIds.add(active.id);
+      grantedReward = active.reward;
+    }
+
+    this.refreshUnlocks();
+    this.bus.emit('mission:completed', { mission: active, reward: grantedReward });
+    return { missionCompleted: true, reward: grantedReward };
+  }
+
+  getDialogueForNpc(npcId, npcMemory) {
+    const active = this.getActiveMission();
+    if (npcId === 'elena') {
+      if (active?.id === 'm_01_welcome') {
+        return {
+          text: 'Chào mừng tới Solaris Bay! Hội đồng đang cần quyết định định hướng phát triển cho quảng trường trung tâm. Bạn chọn hướng nào?',
+          choices: [
+            { label: 'Phát triển Công viên Năng lượng Xanh (+Tua-bin & Cây xanh)', action: 'decision_green', objective: 'talk_elena' },
+            { label: 'Phát triển Trung tâm Công nghệ Cao (+Đèn Neon & Trạm tốc độ)', action: 'decision_tech', objective: 'talk_elena' },
+          ],
+        };
+      }
+      return {
+        text: `Thành phố đang thay đổi rõ rệt theo lựa chọn "${npcMemory.elena || 'quy hoạch mới'}" của bạn. Tiếp tục hoàn thành các dự án tiếp theo nhé!`,
+        choices: [{ label: 'Hẹn gặp lại Elena', action: 'close' }],
+      };
+    }
+
+    if (npcId === 'marco') {
+      if (active?.id === 'm_03_marco_business') {
+        return {
+          text: 'Bến cảng đang tăng trưởng mạnh! Hãy mở Solaris OS (Tab → Kinh doanh) và mua một doanh nghiệp để kích hoạt nguồn thu thụ động.',
+          choices: [{ label: 'Tôi sẽ mở rộng kinh doanh ngay', action: 'ack_marco', objective: 'talk_marco' }],
+        };
+      }
+      return {
+        text: this.completedIds.has('m_03_marco_business')
+          ? 'Doanh nghiệp của bạn đang mang lại lợi nhuận ổn định. Quản lý dòng tiền tốt đấy!'
+          : 'Tôi đang bận làm việc với đối tác cảng. Hãy hoàn thành chặng đua ven biển trước khi quay lại bàn chuyện kinh doanh.',
+        choices: [{ label: 'Đóng hội thoại', action: 'close' }],
+      };
+    }
+
+    if (npcId === 'aria') {
+      if (active?.id === 'm_04_aria_flight') {
+        return {
+          text: 'Aether VTOL đã được mở khóa miễn phí tại sân bay cho thử nghiệm. Hãy cất cánh và bay lên độ cao trên 45m trên đỉnh Emerald Ridge!',
+          choices: [{ label: 'Nhận chìa khóa Aether VTOL & Bay thử', action: 'unlock_vtol', objective: 'talk_aria' }],
+        };
+      }
+      return {
+        text: this.completedIds.has('m_04_aria_flight')
+          ? 'Dữ liệu bay trên đỉnh Emerald Ridge thật hoàn hảo! Bạn là phi công xuất sắc nhất Solaris Bay.'
+          : 'Hệ thống VTOL đang hiệu chuẩn. Hãy hoàn thành hợp đồng kinh doanh với Marco trước đã.',
+        choices: [{ label: 'Đóng hội thoại', action: 'close' }],
+      };
+    }
+
+    return {
+      text: 'Chào bạn! Thời tiết Solaris Bay hôm nay thật tuyệt.',
+      choices: [{ label: 'Tạm biệt', action: 'close' }],
+    };
+  }
+}
+
+// ===== src/replay/ReplaySystem.js =====
+class ReplaySystem {
+  constructor(hz = 20, durationSec = 15) {
+    this.hz = hz;
+    this.stepSec = 1 / hz;
+    this.capacity = hz * durationSec;
+    this.buffer = new Array(this.capacity);
+    this.clear();
+  }
+
+  clear() {
+    this.head = 0;
+    this.count = 0;
+    this.acc = 0;
+    this.active = false;
+    this.paused = false;
+    this.speed = 1.0;
+    this.playTime = 0;
+    this.startTime = 0;
+    this.endTime = 0;
+    this.duration = 0;
+    this.orderedCache = [];
+    this.savedLiveState = null;
+  }
+
+  record(dt, simTime, captureFn) {
+    if (this.active) return;
+    this.acc += dt;
+    while (this.acc >= this.stepSec) {
+      this.acc -= this.stepSec;
+      this.buffer[this.head] = {
+        t: simTime,
+        state: captureFn(),
+      };
+      this.head = (this.head + 1) % this.capacity;
+      if (this.count < this.capacity) this.count++;
+    }
+  }
+
+  canEnter() {
+    return this.count >= 4;
+  }
+
+  enter(captureLiveFn) {
+    if (!this.canEnter()) return false;
+    this.savedLiveState = captureLiveFn();
+    this.orderedCache = [];
+    const startIdx = this.count < this.capacity ? 0 : this.head;
+    for (let i = 0; i < this.count; i++) {
+      this.orderedCache.push(this.buffer[(startIdx + i) % this.capacity]);
+    }
+    this.startTime = this.orderedCache[0].t;
+    this.endTime = this.orderedCache[this.orderedCache.length - 1].t;
+    this.duration = Math.max(0.1, this.endTime - this.startTime);
+    this.playTime = 0;
+    this.paused = false;
+    this.speed = 1.0;
+    this.active = true;
+    return true;
+  }
+
+  exit(restoreLiveFn) {
+    if (!this.active) return;
+    this.active = false;
+    if (this.savedLiveState) restoreLiveFn(this.savedLiveState);
+    this.savedLiveState = null;
+    this.orderedCache = [];
+  }
+
+  setNormalizedTime(norm) {
+    this.playTime = Math.max(0, Math.min(1, norm)) * this.duration;
+  }
+
+  update(renderDt, applyInterpolatedFn) {
+    if (!this.active || this.orderedCache.length < 2) return;
+    if (!this.paused) {
+      this.playTime += renderDt * this.speed;
+      if (this.playTime > this.duration) this.playTime = 0;
+    }
+
+    const targetT = this.startTime + this.playTime;
+    let i = 0;
+    while (i < this.orderedCache.length - 2 && this.orderedCache[i + 1].t < targetT) i++;
+    const a = this.orderedCache[i];
+    const b = this.orderedCache[i + 1];
+    const span = Math.max(0.0001, b.t - a.t);
+    const alpha = Math.max(0, Math.min(1, (targetT - a.t) / span));
+
+    applyInterpolatedFn(a.state, b.state, alpha);
+  }
+}
+
+// ===== src/race/RaceSystem.js =====
+
+const ALLOWED_RACE_CLASSES = new Set(['sport', 'sedan', 'suv', 'moto']);
+
+class RaceSystem {
+  constructor(eventBus) {
+    this.bus = eventBus;
+    this.reset();
+  }
+
+  reset() {
+    this.state = 'IDLE'; // IDLE | COUNTDOWN | RACING | FINISHED
+    this.countdown = 0;
+    this.elapsed = 0;
+    this.totalLaps = 1;
+    this.playerProgress = { lap: 0, cp: 0, finished: false, finishTime: 0 };
+    this.aiRacers = [];
+  }
+
+  canStart(vehicle) {
+    if (!vehicle) return { ok: false, reason: 'Bạn cần ngồi trong ô tô hoặc xe máy để tham gia đua.' };
+    if (!ALLOWED_RACE_CLASSES.has(vehicle.type)) {
+      return { ok: false, reason: `Phương tiện "${vehicle.name}" không hợp lệ cho giải đua đường bộ.` };
+    }
+    return { ok: true };
+  }
+
+  start(vehicle, aiVehicles) {
+    const check = this.canStart(vehicle);
+    if (!check.ok) return check;
+
+    this.state = 'COUNTDOWN';
+    this.countdown = 3.0;
+    this.elapsed = 0;
+    this.playerProgress = { lap: 0, cp: 1, finished: false, finishTime: 0 };
+
+    const startCp = RACE_CHECKPOINTS[0];
+    vehicle.pos.x = startCp.x - 4;
+    vehicle.pos.z = startCp.z;
+    vehicle.yaw = Math.PI * 0.5;
+    vehicle.speed = 0;
+
+    this.aiRacers = aiVehicles.map((v, idx) => {
+      v.pos.x = startCp.x + 4 + idx * 5;
+      v.pos.z = startCp.z + (idx % 2 === 0 ? -4 : 4);
+      v.yaw = Math.PI * 0.5;
+      v.speed = 0;
+      return {
+        vehicle: v,
+        name: idx === 0 ? 'Kira (AI)' : 'Devon (AI)',
+        maxSpeed: 28 + idx * 3.5,
+        lap: 0,
+        cp: 1,
+        finished: false,
+        finishTime: 0,
+      };
+    });
+
+    this.bus.emit('race:started');
+    return { ok: true };
+  }
+
+  computeProgressScore(pos, prog) {
+    const totalCps = RACE_CHECKPOINTS.length;
+    if (prog.finished) return 10000 - prog.finishTime;
+    const prevIdx = (prog.cp - 1 + totalCps) % totalCps;
+    const prev = RACE_CHECKPOINTS[prevIdx];
+    const next = RACE_CHECKPOINTS[prog.cp];
+    const dx = next.x - prev.x;
+    const dz = next.z - prev.z;
+    const segLenSq = Math.max(1, dx * dx + dz * dz);
+    const t = Math.max(0, Math.min(1, ((pos.x - prev.x) * dx + (pos.z - prev.z) * dz) / segLenSq));
+    return prog.lap * totalCps + prevIdx + t;
+  }
+
+  update(dt, playerVehicle) {
+    if (this.state === 'IDLE' || this.state === 'FINISHED') return null;
+
+    if (this.state === 'COUNTDOWN') {
+      this.countdown -= dt;
+      if (playerVehicle) playerVehicle.speed = 0;
+      if (this.countdown <= 0) {
+        this.state = 'RACING';
+        this.bus.emit('race:go');
+      }
+      return { state: 'COUNTDOWN', countdown: Math.ceil(this.countdown) };
+    }
+
+    if (!playerVehicle) {
+      this.state = 'IDLE';
+      this.bus.emit('race:aborted', 'Bạn đã rời khỏi phương tiện — chặng đua bị hủy.');
+      return null;
+    }
+
+    this.elapsed += dt;
+
+    const pCp = RACE_CHECKPOINTS[this.playerProgress.cp];
+    if (Math.hypot(playerVehicle.pos.x - pCp.x, playerVehicle.pos.z - pCp.z) <= pCp.radius) {
+      this.playerProgress.cp++;
+      if (this.playerProgress.cp >= RACE_CHECKPOINTS.length) {
+        this.playerProgress.cp = 0;
+        this.playerProgress.lap++;
+        if (this.playerProgress.lap >= this.totalLaps) {
+          this.playerProgress.finished = true;
+          this.playerProgress.finishTime = this.elapsed;
+        }
+      }
+    }
+
+    for (const ai of this.aiRacers) {
+      if (ai.finished) {
+        ai.vehicle.speed *= Math.max(0, 1 - dt * 4);
+        continue;
+      }
+      const target = RACE_CHECKPOINTS[ai.cp];
+      const dx = target.x - ai.vehicle.pos.x;
+      const dz = target.z - ai.vehicle.pos.z;
+      const dist = Math.hypot(dx, dz);
+      const desiredYaw = Math.atan2(dx, dz);
+      let diff = desiredYaw - ai.vehicle.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      ai.vehicle.yaw += Math.max(-2.6 * dt, Math.min(2.6 * dt, diff));
+      ai.vehicle.speed = Math.min(ai.maxSpeed, ai.vehicle.speed + 14 * dt);
+      ai.vehicle.pos.x += Math.sin(ai.vehicle.yaw) * ai.vehicle.speed * dt;
+      ai.vehicle.pos.z += Math.cos(ai.vehicle.yaw) * ai.vehicle.speed * dt;
+
+      if (dist <= target.radius) {
+        ai.cp++;
+        if (ai.cp >= RACE_CHECKPOINTS.length) {
+          ai.cp = 0;
+          ai.lap++;
+          if (ai.lap >= this.totalLaps) {
+            ai.finished = true;
+            ai.finishTime = this.elapsed;
+          }
+        }
+      }
+    }
+
+    const standings = [
+      { id: 'player', score: this.computeProgressScore(playerVehicle.pos, this.playerProgress) },
+      ...this.aiRacers.map((ai, i) => ({ id: `ai_${i}`, score: this.computeProgressScore(ai.vehicle.pos, ai) })),
+    ].sort((a, b) => b.score - a.score);
+
+    const playerRank = standings.findIndex((s) => s.id === 'player') + 1;
+
+    if (this.playerProgress.finished) {
+      this.state = 'FINISHED';
+      const rewards = [2500, 1400, 500];
+      const prize = rewards[playerRank - 1] ?? 300;
+      const result = {
+        rank: playerRank,
+        total: standings.length,
+        time: this.playerProgress.finishTime,
+        won: playerRank === 1,
+        podium: playerRank <= 2,
+        prize,
+      };
+      this.bus.emit('race:finished', result);
+      return result;
+    }
+
+    return {
+      state: 'RACING',
+      rank: playerRank,
+      total: standings.length,
+      cp: this.playerProgress.cp,
+      totalCps: RACE_CHECKPOINTS.length,
+      elapsed: this.elapsed,
+      nextTarget: RACE_CHECKPOINTS[this.playerProgress.cp],
+    };
+  }
+}
+
+// ===== src/audio/SoundEngine.js =====
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.engineOsc = null;
+    this.engineGain = null;
+    this.ambientGain = null;
+    this.envOsc = null;
+    this.musicTimer = null;
+    this.volumes = { master: 0.7, music: 0.45, sfx: 0.75, env: 0.55 };
+    this.stepTimer = 0;
+  }
+
+  init() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    this.ctx = new AudioCtx();
+
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.volumes.master;
+    this.master.connect(this.ctx.destination);
+
+    this.engineOsc = this.ctx.createOscillator();
+    this.engineOsc.type = 'sawtooth';
+    this.engineOsc.frequency.value = 55;
+    this.engineGain = this.ctx.createGain();
+    this.engineGain.gain.value = 0;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 260;
+    this.engineOsc.connect(filter).connect(this.engineGain).connect(this.master);
+    this.engineOsc.start();
+
+    this.envOsc = this.ctx.createOscillator();
+    this.envOsc.type = 'sine';
+    this.envOsc.frequency.value = 110;
+    this.ambientGain = this.ctx.createGain();
+    this.ambientGain.gain.value = 0.02 * this.volumes.env;
+    this.envOsc.connect(this.ambientGain).connect(this.master);
+    this.envOsc.start();
+  }
+
+  applyVolumes(vols) {
+    this.volumes = { ...this.volumes, ...vols };
+    if (this.master) this.master.gain.value = this.volumes.master;
+    if (this.ambientGain) this.ambientGain.gain.value = 0.02 * this.volumes.env;
+  }
+
+  pause() {
+    if (this.ctx && this.ctx.state === 'running') this.ctx.suspend();
+  }
+
+  resume() {
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  }
+
+  startMusic() {
+    this.stopMusic();
+    if (!this.ctx) return;
+    const notes = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63];
+    let step = 0;
+    this.musicTimer = setInterval(() => {
+      if (!this.ctx || this.ctx.state !== 'running' || this.volumes.music <= 0.01) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = notes[step % notes.length] * 0.5;
+      gain.gain.setValueAtTime(0.05 * this.volumes.music, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.9);
+      osc.connect(gain).connect(this.master);
+      osc.start();
+      osc.stop(this.ctx.currentTime + 0.95);
+      step++;
+    }, 1050);
+  }
+
+  stopMusic() {
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    if (this.engineGain && this.ctx) {
+      this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+    }
+  }
+
+  updateVehicleEngine(active, speedRatio) {
+    if (!this.ctx || !this.engineGain) return;
+    const targetGain = active ? 0.08 * this.volumes.sfx : 0;
+    this.engineGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.08);
+    if (active) {
+      this.engineOsc.frequency.setTargetAtTime(55 + Math.abs(speedRatio) * 145, this.ctx.currentTime, 0.08);
+    }
+  }
+
+  updateDistrictAmbient(freq) {
+    if (this.envOsc && this.ctx) {
+      this.envOsc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.5);
+    }
+  }
+
+  playTone(freq, dur = 0.14, type = 'sine') {
+    if (!this.ctx || this.volumes.sfx <= 0.01) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.11 * this.volumes.sfx, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + dur);
+    osc.connect(gain).connect(this.master);
+    osc.start();
+    osc.stop(this.ctx.currentTime + dur + 0.02);
+  }
+
+  playFootstep(dt, moving, inWater) {
+    if (!moving) {
+      this.stepTimer = 0;
+      return;
+    }
+    this.stepTimer -= dt;
+    if (this.stepTimer <= 0) {
+      this.stepTimer = inWater ? 0.55 : 0.36;
+      this.playTone(inWater ? 180 : 120, 0.07, inWater ? 'sine' : 'triangle');
+    }
+  }
+}
+
+// ===== src/engine/SolarisEngine.js =====
+
+import {
+  QUALITY_PRESETS,
+  VEHICLE_SPECS,
+  OUTFITS,
+  BUSINESS_CATALOG,
+  PROPERTY_CATALOG,
+} from '../config/GameConfig.js';
+import {
+  WORLD_SIZE, WATER_LEVEL, ROAD_CORRIDORS, ROAD_GRAPH_NODES,
+  RACE_CHECKPOINTS, createSeededRandom, getTerrainHeight, getDistrictAt,
+} from '../world/WorldData.js';
+
+function disposeObject3D(root) {
+  if (!root) return;
+  root.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m.map) m.map.dispose();
+        m.dispose();
+      }
+    }
+  });
+}
+
+class SolarisEngine {
+  constructor() {
+    this.bus = new EventBus();
+    this.clock = new FrameClock(1 / 60, 4);
+    this.saveSystem = new SaveSystem();
+    this.missions = new MissionManager(this.bus);
+    this.replay = new ReplaySystem(20, 15);
+    this.race = new RaceSystem(this.bus);
+    this.sound = new SoundEngine();
+
+    this.mode = GameMode.BOOT;
+    this.saveData = createDefaultSaveData();
+    this.debugVisible = false;
+    this.keys = new Set();
+    this.mouseDown = false;
+    this.touchMove = { x: 0, y: 0 };
+
+    this.worldGroup = new THREE.Group();
+    this.colliders = [];
+    this.collectibles = [];
+    this.vehicles = new Map();
+    this.aiTraffic = [];
+    this.npcs = [];
+    this.builtObjects = [];
+    this.builderUndoStack = [];
+    this.builderRedoStack = [];
+    this.builderState = { type: 'ramp', yaw: 0, gridSnap: true, ghost: null, valid: false, targetPos: new THREE.Vector3() };
+
+    this.camYaw = 0;
+    this.camPitch = 0.32;
+    this.camDist = 7.2;
+    this.camCurrentPos = new THREE.Vector3(0, 6, 30);
+    this.photoCam = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, fov: 60, roll: 0, exposure: 1.1 };
+
+    this.director = {
+      keyframes: [],
+      playing: false,
+      elapsed: 0,
+      duration: 8,
+      curvePos: null,
+      curveLook: null,
+      recorder: null,
+      recordedChunks: [],
+    };
+
+    this.player = {
+      pos: new THREE.Vector3(0, 3.2, 22),
+      vel: new THREE.Vector3(),
+      yaw: Math.PI,
+      grounded: false,
+      inWater: false,
+      animState: 'idle',
+      animTime: 0,
+      vehicleId: null,
+      rig: null,
+    };
+
+    this.adaptiveLowFrames = 0;
+    this.adaptiveHighFrames = 0;
+    this.autosaveTimer = 0;
+    this.businessIncomeTimer = 0;
+    this.hudTickTimer = 0;
+    this.physicsTimeMs = 0;
+    this.raycaster = new THREE.Raycaster();
+    this.tempVec = new THREE.Vector3();
+
+    this.boot();
+  }
+
+  setLoading(pct, text) {
+    document.getElementById('loading-bar').style.width = `${pct}%`;
+    document.getElementById('loading-pct').textContent = `${Math.round(pct)}%`;
+    document.getElementById('loading-stage').textContent = text;
+  }
+
+  failBoot(message) {
+    document.getElementById('loading-screen').classList.add('hidden');
+    document.getElementById('boot-error-msg').textContent = message;
+    document.getElementById('boot-error-screen').classList.remove('hidden');
+  }
+
+  async boot() {
+    try {
+      this.setLoading(10, 'Kiểm tra hỗ trợ WebGL2 & GPU...');
+      const canvas = document.getElementById('game-canvas');
+      const gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+      if (!gl) {
+        this.failBoot('Trình duyệt hoặc GPU hiện tại không hỗ trợ WebGL2.');
+        return;
+      }
+
+      this.setLoading(30, 'Khởi tạo Renderer PBR & Post-Processing (UnrealBloom)...');
+      this.renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: true, preserveDrawingBuffer: true });
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.1;
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      this.scene = new THREE.Scene();
+      this.scene.background = new THREE.Color('#7dd3fc');
+      this.scene.fog = new THREE.FogExp2('#8ec5e8', 0.0022);
+      this.scene.add(this.worldGroup);
+
+      this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 700);
+
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.35, 0.4, 0.86);
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+
+      this.setLoading(55, 'Khởi tạo ánh sáng & bầu trời động...');
+      this.setupLighting();
+
+      this.setLoading(75, 'Gắn sự kiện điều khiển & giao diện...');
+      this.bindEvents();
+      this.bindUI();
+      this.bindBus();
+
+      this.setLoading(95, 'Kiểm tra bản lưu tiến trình...');
+      this.refreshMainMenuState();
+
+      this.setLoading(100, 'Sẵn sàng!');
+      document.getElementById('loading-screen').classList.add('hidden');
+      document.getElementById('main-menu').classList.remove('hidden');
+      this.mode = GameMode.MENU;
+
+      window.__SOLARIS_V2__ = this;
+      this.clock.reset(performance.now());
+      requestAnimationFrame((t) => this.loop(t));
+    } catch (err) {
+      this.failBoot(`Lỗi khởi tạo Engine: ${err.message}`);
+    }
+  }
+
+  setupLighting() {
+    this.hemiLight = new THREE.HemisphereLight('#bae6fd', '#334155', 0.85);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight('#fff7ed', 2.2);
+    this.sunLight.position.set(120, 180, 90);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.camera.near = 20;
+    this.sunLight.shadow.camera.far = 520;
+    const d = 160;
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
+  }
+
+  createProceduralTexture(kind) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    const rng = createSeededRandom(kind === 'asphalt' ? 101 : 202);
+    if (kind === 'asphalt') {
+      ctx.fillStyle = '#27303f';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 1600; i++) {
+        const v = 30 + Math.floor(rng() * 28);
+        ctx.fillStyle = `rgb(${v},${v + 4},${v + 10})`;
+        ctx.fillRect(rng() * 256, rng() * 256, 2, 2);
+      }
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(124, 0, 8, 120);
+    } else if (kind === 'facade') {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let y = 12; y < 248; y += 32) {
+        for (let x = 12; x < 248; x += 28) {
+          ctx.fillStyle = rng() > 0.35 ? '#38bdf8' : '#0f172a';
+          ctx.fillRect(x, y, 18, 20);
+        }
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  buildCharacterRig(shirtColor = '#0284c7', pantsColor = '#1e293b') {
+    const group = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: '#f1c27d', roughness: 0.65 });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.55 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.75 });
+
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.52, 6, 12), shirtMat);
+    torso.position.y = 1.15;
+    torso.castShadow = true;
+    group.add(torso);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 14), skinMat);
+    head.position.y = 1.76;
+    head.castShadow = true;
+    group.add(head);
+
+    const makeLimb = (rad, len, mat, x, y) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, y, 0);
+      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(rad, len, 5, 10), mat);
+      mesh.position.y = -len * 0.55;
+      mesh.castShadow = true;
+      pivot.add(mesh);
+      group.add(pivot);
+      return pivot;
+    };
+
+    const leftArm = makeLimb(0.085, 0.48, shirtMat, -0.35, 1.42);
+    const rightArm = makeLimb(0.085, 0.48, shirtMat, 0.35, 1.42);
+    const leftLeg = makeLimb(0.105, 0.58, pantsMat, -0.14, 0.78);
+    const rightLeg = makeLimb(0.105, 0.58, pantsMat, 0.14, 0.78);
+
+    return { group, torso, head, leftArm, rightArm, leftLeg, rightLeg, shirtMat, pantsMat };
+  }
+
+  applyOutfit(outfitId) {
+    const outfit = OUTFITS.find((o) => o.id === outfitId) || OUTFITS[0];
+    this.saveData.player.outfit = outfit.id;
+    if (this.player.rig) {
+      this.player.rig.shirtMat.color.set(outfit.shirt);
+      this.player.rig.pantsMat.color.set(outfit.pants);
+    }
+  }
+
+  buildVehicleMesh(spec, paintColor) {
+    const root = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: paintColor || spec.color, metalness: 0.55, roughness: 0.28 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.85, roughness: 0.15 });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.9 });
+    const lightMat = new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#fde047', emissiveIntensity: 1.4 });
+
+    const chassis = new THREE.Group();
+    root.add(chassis);
+
+    const shape = new THREE.Shape();
+    const hw = spec.width * 0.46;
+    const hl = spec.length * 0.46;
+    shape.moveTo(-hw, -hl);
+    shape.lineTo(hw, -hl);
+    shape.lineTo(hw * 0.92, hl);
+    shape.lineTo(-hw * 0.92, hl);
+    shape.closePath();
+
+    const bodyGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.52, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.12, bevelSegments: 2 });
+    bodyGeo.rotateX(Math.PI * 0.5);
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    body.position.y = 0.95;
+    body.castShadow = true;
+    chassis.add(body);
+
+    const cabin = new THREE.Mesh(new THREE.CylinderGeometry(spec.width * 0.34, spec.width * 0.44, 0.56, 8), glassMat);
+    cabin.scale.set(1, 1, spec.length * 0.36);
+    cabin.position.set(0, 1.32, -0.15);
+    cabin.castShadow = true;
+    chassis.add(cabin);
+
+    for (const sx of [-1, 1]) {
+      const hlMesh = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), lightMat);
+      hlMesh.position.set(sx * spec.width * 0.32, 0.82, spec.length * 0.48);
+      chassis.add(hlMesh);
+    }
+
+    const rotors = [];
+    if (spec.type === 'vtol') {
+      for (const [rx, rz] of [[-1.9, 1.2], [1.9, 1.2], [-1.9, -1.2], [1.9, -1.2]]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.08, 8, 18), bodyMat);
+        ring.rotation.x = Math.PI * 0.5;
+        ring.position.set(rx, 1.05, rz);
+        chassis.add(ring);
+        const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 6), glassMat);
+        blade.rotation.z = Math.PI * 0.5;
+        blade.position.set(rx, 1.05, rz);
+        chassis.add(blade);
+        rotors.push(blade);
+      }
+    }
+
+    const wheels = [];
+    if (spec.type !== 'boat' && spec.type !== 'vtol') {
+      const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 14);
+      wheelGeo.rotateZ(Math.PI * 0.5);
+      const offsets = spec.type === 'moto'
+        ? [[0, 0.38, 0.85, true], [0, 0.38, -0.85, false]]
+        : [
+            [-spec.width * 0.46, 0.38, spec.length * 0.32, true],
+            [spec.width * 0.46, 0.38, spec.length * 0.32, true],
+            [-spec.width * 0.46, 0.38, -spec.length * 0.32, false],
+            [spec.width * 0.46, 0.38, -spec.length * 0.32, false],
+          ];
+      for (const [wx, wy, wz, isFront] of offsets) {
+        const steerPivot = new THREE.Group();
+        steerPivot.position.set(wx, wy, wz);
+        const wMesh = new THREE.Mesh(wheelGeo, wheelMat);
+        wMesh.castShadow = true;
+        steerPivot.add(wMesh);
+        root.add(steerPivot);
+        wheels.push({ pivot: steerPivot, mesh: wMesh, isFront });
+      }
+    }
+
+    return { root, chassis, wheels, rotors };
+  }
+
+  clearWorldRuntime() {
+    disposeObject3D(this.worldGroup);
+    this.worldGroup.clear();
+    this.colliders.length = 0;
+    this.collectibles.length = 0;
+    this.vehicles.clear();
+    this.aiTraffic.length = 0;
+    this.npcs.length = 0;
+    this.builtObjects.length = 0;
+    this.builderUndoStack.length = 0;
+    this.builderRedoStack.length = 0;
+    this.director.keyframes.length = 0;
+    this.director.playing = false;
+    this.race.reset();
+    this.replay.clear();
+    this.player.vehicleId = null;
+    this.player.vel.set(0, 0, 0);
+  }
+
+  buildWorldFromSave(data) {
+    this.clearWorldRuntime();
+    this.saveData = JSON.parse(JSON.stringify(data));
+    this.missions.hydrate(this.saveData.missions);
+
+    const rng = createSeededRandom(20260723);
+    const asphaltTex = this.createProceduralTexture('asphalt');
+    asphaltTex.repeat.set(1, 20);
+    const facadeTex = this.createProceduralTexture('facade');
+
+    const segs = 128;
+    const terrainGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
+    terrainGeo.rotateX(-Math.PI * 0.5);
+    const posAttr = terrainGeo.attributes.position;
+    const colors = [];
+    for (let i = 0; i < posAttr.count; i++) {
+      const vx = posAttr.getX(i);
+      const vz = posAttr.getZ(i);
+      const vy = getTerrainHeight(vx, vz);
+      posAttr.setY(i, vy);
+      if (vy < 0.7) colors.push(0.84, 0.76, 0.55);
+      else if (vy > 7.0) colors.push(0.18, 0.48, 0.25);
+      else colors.push(0.28, 0.42, 0.30);
+    }
+    terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    terrainGeo.computeVertexNormals();
+    const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+    const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+    terrain.receiveShadow = true;
+    terrain.name = 'terrain';
+    this.worldGroup.add(terrain);
+    this.terrainMesh = terrain;
+
+    const waterGeo = new THREE.PlaneGeometry(WORLD_SIZE * 1.4, WORLD_SIZE * 1.4, 48, 48);
+    waterGeo.rotateX(-Math.PI * 0.5);
+    this.waterUniforms = { uTime: { value: 0 }, uDeepColor: { value: new THREE.Color('#0369a1') }, uSkyColor: { value: new THREE.Color('#7dd3fc') } };
+    const waterMat = new THREE.ShaderMaterial({
+      uniforms: this.waterUniforms,
+      transparent: true,
+      vertexShader: `
+        uniform float uTime;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 p = position;
+          p.y += sin(p.x * 0.08 + uTime * 1.8) * 0.18 + cos(p.z * 0.07 + uTime * 1.4) * 0.14;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uDeepColor;
+        uniform vec3 uSkyColor;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float fresnel = pow(1.0 - max(dot(viewDir, vec3(0.0, 1.0, 0.0)), 0.0), 3.0);
+          vec3 col = mix(uDeepColor, uSkyColor, clamp(fresnel * 0.85, 0.0, 0.85));
+          gl_FragColor = vec4(col, 0.86);
+        }
+      `,
+    });
+    const water = new THREE.Mesh(waterGeo, waterMat);
+    water.position.y = WATER_LEVEL;
+    this.worldGroup.add(water);
+
+    const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.72, metalness: 0.08 });
+    for (const r of ROAD_CORRIDORS) {
+      const len = r.max - r.min;
+      const geo = new THREE.PlaneGeometry(r.axis === 'x' ? len : r.width, r.axis === 'x' ? r.width : len, r.axis === 'x' ? 40 : 2, r.axis === 'x' ? 2 : 40);
+      geo.rotateX(-Math.PI * 0.5);
+      const pa = geo.attributes.position;
+      const cx = r.axis === 'x' ? (r.min + r.max) * 0.5 : r.coord;
+      const cz = r.axis === 'x' ? r.coord : (r.min + r.max) * 0.5;
+      for (let i = 0; i < pa.count; i++) {
+        const wx = pa.getX(i) + cx;
+        const wz = pa.getZ(i) + cz;
+        pa.setY(i, getTerrainHeight(wx, wz) + 0.08);
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, roadMat);
+      mesh.position.set(cx, 0, cz);
+      mesh.receiveShadow = true;
+      this.worldGroup.add(mesh);
+    }
+
+    const bldgMat = new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.45, metalness: 0.35 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.4, metalness: 0.5 });
+
+    for (let i = 0; i < 64; i++) {
+      const bx = (rng() - 0.5) * 440;
+      const bz = (rng() - 0.5) * 340 - 20;
+      let onRoad = false;
+      for (const r of ROAD_CORRIDORS) {
+        if (r.axis === 'x' && Math.abs(bz - r.coord) < r.width + 12) onRoad = true;
+        if (r.axis === 'z' && Math.abs(bx - r.coord) < r.width + 12) onRoad = true;
+      }
+      if (onRoad || bz > 150 || (bx < -145 && bz < -145)) continue;
+
+      const dist = getDistrictAt(bx, bz);
+      const w = 10 + rng() * 12;
+      const d = 10 + rng() * 12;
+      const h = dist.id === 'downtown' ? 24 + rng() * 44 : 8 + rng() * 16;
+      const gy = getTerrainHeight(bx, bz);
+
+      const tower = new THREE.Group();
+      tower.position.set(bx, gy, bz);
+
+      const podium = new THREE.Mesh(new THREE.BoxGeometry(w + 1.4, 3.2, d + 1.4), trimMat);
+      podium.position.y = 1.6;
+      podium.castShadow = true;
+      podium.receiveShadow = true;
+      tower.add(podium);
+
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bldgMat);
+      shaft.position.y = h * 0.5 + 3.0;
+      shaft.castShadow = true;
+      shaft.receiveShadow = true;
+      tower.add(shaft);
+
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.32, w * 0.48, 3.5, 6), trimMat);
+      crown.position.y = h + 4.75;
+      tower.add(crown);
+
+      this.worldGroup.add(tower);
+      this.colliders.push({
+        id: `bldg_${i}`,
+        minX: bx - (w + 1.4) * 0.5, maxX: bx + (w + 1.4) * 0.5,
+        minZ: bz - (d + 1.4) * 0.5, maxZ: bz + (d + 1.4) * 0.5,
+        minY: gy, maxY: gy + h + 6,
+      });
+    }
+
+    const trunkGeo = new THREE.CylinderGeometry(0.22, 0.36, 4.2, 7);
+    const crownGeo = new THREE.DodecahedronGeometry(2.2, 1);
+    const trunkInst = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.9 }), 120);
+    const crownInst = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.85 }), 120);
+    const dummy = new THREE.Object3D();
+    let tIdx = 0;
+    for (let i = 0; i < 200 && tIdx < 120; i++) {
+      const tx = (rng() - 0.5) * 560;
+      const tz = (rng() - 0.5) * 440 - 40;
+      const ty = getTerrainHeight(tx, tz);
+      if (ty < 1.2) continue;
+      let hit = false;
+      for (const r of ROAD_CORRIDORS) {
+        if ((r.axis === 'x' && Math.abs(tz - r.coord) < 16) || (r.axis === 'z' && Math.abs(tx - r.coord) < 16)) hit = true;
+      }
+      if (hit) continue;
+      dummy.position.set(tx, ty + 2.1, tz);
+      dummy.scale.setScalar(0.8 + rng() * 0.6);
+      dummy.updateMatrix();
+      trunkInst.setMatrixAt(tIdx, dummy.matrix);
+      dummy.position.y = ty + 4.8;
+      dummy.updateMatrix();
+      crownInst.setMatrixAt(tIdx, dummy.matrix);
+      tIdx++;
+    }
+    trunkInst.count = crownInst.count = tIdx;
+    this.worldGroup.add(trunkInst, crownInst);
+
+    const collectedSet = new Set(this.saveData.world.collectedIds);
+    const orbGeo = new THREE.OctahedronGeometry(0.75, 0);
+    const orbMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 1.5 });
+    const orbSpots = [
+      { id: 'orb_01', x: 35, z: 35 }, { id: 'orb_02', x: -45, z: 135 },
+      { id: 'orb_03', x: 160, z: 140 }, { id: 'orb_04', x: -165, z: -135 },
+      { id: 'orb_05', x: 15, z: -195 },
+    ];
+    for (const s of orbSpots) {
+      if (collectedSet.has(s.id)) continue;
+      const mesh = new THREE.Mesh(orbGeo, orbMat);
+      const y = getTerrainHeight(s.x, s.z) + 1.4;
+      mesh.position.set(s.x, y, s.z);
+      this.worldGroup.add(mesh);
+      this.collectibles.push({ id: s.id, mesh, pos: mesh.position });
+    }
+
+    const outfit = OUTFITS.find((o) => o.id === this.saveData.player.outfit) || OUTFITS[0];
+    this.player.rig = this.buildCharacterRig(outfit.shirt, outfit.pants);
+    this.player.pos.set(this.saveData.player.pos.x, this.saveData.player.pos.y, this.saveData.player.pos.z);
+    this.player.yaw = this.saveData.player.yaw ?? Math.PI;
+    this.player.rig.group.position.copy(this.player.pos);
+    this.worldGroup.add(this.player.rig.group);
+
+    const npcDefs = [
+      { id: 'elena', name: 'Elena (Kiến trúc sư)', x: 18, z: 18, color: '#0ea5e9', home: { x: 18, z: 18 }, work: { x: 26, z: 12 } },
+      { id: 'marco', name: 'Marco (Doanh nhân)', x: -24, z: 145, color: '#f59e0b', home: { x: -24, z: 145 }, work: { x: -10, z: 145 } },
+      { id: 'aria', name: 'Aria (Kỹ sư VTOL)', x: -165, z: -155, color: '#a855f7', home: { x: -165, z: -155 }, work: { x: -155, z: -165 } },
+    ];
+    for (const nd of npcDefs) {
+      const rig = this.buildCharacterRig(nd.color);
+      const ny = getTerrainHeight(nd.x, nd.z);
+      rig.group.position.set(nd.x, ny, nd.z);
+      this.worldGroup.add(rig.group);
+      this.npcs.push({ ...nd, rig, pos: rig.group.position, yaw: 0, state: 'IDLE', timer: 2 });
+    }
+
+    for (const [vid, vinfo] of Object.entries(this.saveData.vehicles.garage)) {
+      this.spawnVehicle(vid, vinfo.type, vinfo.pos.x, vinfo.pos.z, vinfo.yaw || 0, vinfo.color, vinfo.upgradeLevel || 1);
+    }
+    if (!this.vehicles.has('boat_public')) this.spawnVehicle('boat_public', 'boat', 20, 215, 0);
+    if (!this.vehicles.has('vtol_airport')) this.spawnVehicle('vtol_airport', 'vtol', -175, -170, 0);
+
+    for (let i = 0; i < 6; i++) {
+      const node = ROAD_GRAPH_NODES[i % ROAD_GRAPH_NODES.length];
+      const nextId = node.neighbors[0];
+      const type = i % 2 === 0 ? 'sedan' : 'suv';
+      const spec = VEHICLE_SPECS[type];
+      const visual = this.buildVehicleMesh(spec, ['#64748b', '#0284c7', '#16a34a', '#d97706'][i % 4]);
+      const y = getTerrainHeight(node.x, node.z);
+      visual.root.position.set(node.x, y, node.z);
+      this.worldGroup.add(visual.root);
+      this.aiTraffic.push({ visual, pos: visual.root.position, yaw: 0, speed: 12, currentNode: node.id, targetNode: nextId });
+    }
+
+    for (const b of this.saveData.world.builtObjects) {
+      this.instantiateBuiltObject(b, false);
+    }
+
+    if (this.saveData.world.cityDecision) {
+      this.applyCityDecisionVisuals(this.saveData.world.cityDecision);
+    }
+
+    this.raceMarker = new THREE.Mesh(
+      new THREE.TorusGeometry(6.5, 0.35, 8, 24),
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#d97706', emissiveIntensity: 1.5 })
+    );
+    this.raceMarker.visible = false;
+    this.worldGroup.add(this.raceMarker);
+
+    this.applySettings(this.saveData.settings);
+    this.updateHUD();
+  }
+
+  spawnVehicle(id, type, x, z, yaw = 0, color = null, upgradeLevel = 1) {
+    const spec = VEHICLE_SPECS[type] || VEHICLE_SPECS.sedan;
+    const visual = this.buildVehicleMesh(spec, color || spec.color);
+    const y = type === 'boat' ? WATER_LEVEL : getTerrainHeight(x, z);
+    visual.root.position.set(x, y, z);
+    visual.root.rotation.y = yaw;
+    this.worldGroup.add(visual.root);
+
+    const v = {
+      id, type, name: spec.name, spec, color: color || spec.color, upgradeLevel,
+      visual, pos: visual.root.position, yaw, speed: 0, steer: 0, wheelSpin: 0, altitudeVel: 0,
+    };
+    this.vehicles.set(id, v);
+    return v;
+  }
+
+  applyCityDecisionVisuals(decision) {
+    const color = decision === 'decision_green' ? '#22c55e' : '#38bdf8';
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2;
+      const x = Math.cos(ang) * 28;
+      const z = Math.sin(ang) * 28;
+      const y = getTerrainHeight(x, z);
+      const pillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.6, 0.9, 10, 8),
+        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.7 })
+      );
+      pillar.position.set(x, y + 5, z);
+      this.worldGroup.add(pillar);
+    }
+  }
+
+  resolveHorizontalCollision(pos, radius) {
+    for (const c of this.colliders) {
+      if (c.isRamp) continue;
+      if (pos.y + 1.8 < c.minY || pos.y > c.maxY) continue;
+      const closestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
+      const closestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+      const dx = pos.x - closestX;
+      const dz = pos.z - closestZ;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < radius * radius) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const push = radius - dist;
+        pos.x += (dx / dist) * push;
+        pos.z += (dz / dist) * push;
+      }
+    }
+  }
+
+  getSurfaceHeightAt(x, z) {
+    let h = getTerrainHeight(x, z);
+    for (const b of this.builtObjects) {
+      if (b.type === 'ramp') {
+        const dx = x - b.pos.x;
+        const dz = z - b.pos.z;
+        const cos = Math.cos(-b.yaw);
+        const sin = Math.sin(-b.yaw);
+        const lx = dx * cos - dz * sin;
+        const lz = dx * sin + dz * cos;
+        if (Math.abs(lx) <= 2.5 && Math.abs(lz) <= 4.0) {
+          const rampH = b.pos.y + ((lz + 4.0) / 8.0) * 2.8;
+          h = Math.max(h, rampH);
+        }
+      }
+    }
+    return h;
+  }
+
+  createBuiltMesh(type, isGhost = false) {
+    const g = new THREE.Group();
+    const mat = (col, em = null) => new THREE.MeshStandardMaterial({
+      color: col,
+      emissive: em || '#000000',
+      emissiveIntensity: em ? 1.2 : 0,
+      transparent: isGhost,
+      opacity: isGhost ? 0.55 : 1.0,
+      roughness: 0.5,
+    });
+
+    if (type === 'ramp') {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(5, 0.35, 8), mat('#f59e0b'));
+      m.rotation.x = -0.34;
+      m.position.y = 1.35;
+      g.add(m);
+    } else if (type === 'boost') {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(4, 0.25, 6), mat('#06b6d4', '#22d3ee'));
+      m.position.y = 0.15;
+      g.add(m);
+    } else if (type === 'lamp') {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 6.5, 8), mat('#475569'));
+      pole.position.y = 3.25;
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 10), mat('#fef08a', '#facc15'));
+      bulb.position.y = 6.6;
+      g.add(pole, bulb);
+      if (!isGhost && this.builtObjects.filter((o) => o.type === 'lamp').length < 8) {
+        const pl = new THREE.PointLight('#fde047', 16, 22);
+        pl.position.y = 6.2;
+        g.add(pl);
+      }
+    } else if (type === 'turbine') {
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.45, 10, 8), mat('#e2e8f0'));
+      mast.position.y = 5;
+      const hub = new THREE.Group();
+      hub.position.set(0, 10, 0.45);
+      for (let i = 0; i < 3; i++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.8, 0.08), mat('#38bdf8'));
+        blade.position.y = 1.9;
+        const arm = new THREE.Group();
+        arm.rotation.z = (i * Math.PI * 2) / 3;
+        arm.add(blade);
+        hub.add(arm);
+      }
+      hub.name = 'turbineHub';
+      g.add(mast, hub);
+    } else {
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 0.4, 8), mat('#0ea5e9'));
+      roof.position.y = 3.6;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.0, 0.3, 8), mat('#cbd5e1'));
+      base.position.y = 0.15;
+      g.add(roof, base);
+    }
+    return g;
+  }
+
+  instantiateBuiltObject(record, pushUndo = true) {
+    const preset = QUALITY_PRESETS[this.saveData.settings.quality] || QUALITY_PRESETS.medium;
+    if (this.builtObjects.length >= preset.maxBuilt) {
+      this.toast(`Đã đạt giới hạn ${preset.maxBuilt} công trình cho mức cấu hình hiện tại.`, 'err');
+      return null;
+    }
+    const mesh = this.createBuiltMesh(record.type, false);
+    mesh.position.set(record.pos.x, record.pos.y, record.pos.z);
+    mesh.rotation.y = record.yaw;
+    this.worldGroup.add(mesh);
+
+    const entry = { ...record, mesh };
+    this.builtObjects.push(entry);
+    if (record.type === 'pavilion' || record.type === 'turbine') {
+      this.colliders.push({
+        id: record.id,
+        minX: record.pos.x - 1.5, maxX: record.pos.x + 1.5,
+        minZ: record.pos.z - 1.5, maxZ: record.pos.z + 1.5,
+        minY: record.pos.y, maxY: record.pos.y + 5,
+      });
+    }
+    if (pushUndo) {
+      this.builderUndoStack.push({ action: 'place', record: { id: record.id, type: record.type, pos: { ...record.pos }, yaw: record.yaw } });
+      this.builderRedoStack.length = 0;
+    }
+    return entry;
+  }
+
+  removeBuiltObjectById(id, pushUndo = true) {
+    const idx = this.builtObjects.findIndex((o) => o.id === id);
+    if (idx === -1) return false;
+    const [removed] = this.builtObjects.splice(idx, 1);
+    this.worldGroup.remove(removed.mesh);
+    disposeObject3D(removed.mesh);
+    const cIdx = this.colliders.findIndex((c) => c.id === id);
+    if (cIdx !== -1) this.colliders.splice(cIdx, 1);
+    if (pushUndo) {
+      this.builderUndoStack.push({ action: 'delete', record: { id: removed.id, type: removed.type, pos: { ...removed.pos }, yaw: removed.yaw } });
+      this.builderRedoStack.length = 0;
+    }
+    return true;
+  }
+
+  stepSimulation(dt, simTime) {
+    const t0 = performance.now();
+
+    this.saveData.world.timeOfDay = (this.saveData.world.timeOfDay + dt * 0.035) % 24;
+    const sunAngle = ((this.saveData.world.timeOfDay - 6) / 24) * Math.PI * 2;
+    const sunY = Math.sin(sunAngle) * 180;
+    this.sunLight.position.set(this.player.pos.x + Math.cos(sunAngle) * 140, Math.max(15, sunY), this.player.pos.z + 90);
+    this.sunLight.target.position.copy(this.player.pos);
+    const daylight = Math.max(0.15, Math.sin(sunAngle));
+    this.sunLight.intensity = 0.4 + daylight * 2.0;
+    this.hemiLight.intensity = 0.25 + daylight * 0.7;
+    this.scene.background.setHSL(0.56, 0.65, 0.08 + daylight * 0.58);
+    this.scene.fog.color.copy(this.scene.background);
+
+    if (this.player.vehicleId) {
+      this.updateDrivenVehicle(dt);
+    } else {
+      this.updateCharacter(dt);
+    }
+
+    for (const car of this.aiTraffic) {
+      if (car.pos.distanceTo(this.player.pos) > 340) continue;
+      const target = ROAD_GRAPH_NODES[car.targetNode];
+      const dx = target.x - car.pos.x;
+      const dz = target.z - car.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 4) {
+        const candidates = target.neighbors.filter((n) => n !== car.currentNode);
+        car.currentNode = target.id;
+        car.targetNode = candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : target.neighbors[0];
+      } else {
+        car.yaw = Math.atan2(dx, dz);
+        const blocked = car.pos.distanceTo(this.player.pos) < 8;
+        const spd = blocked ? 0 : car.speed;
+        car.pos.x += Math.sin(car.yaw) * spd * dt;
+        car.pos.z += Math.cos(car.yaw) * spd * dt;
+        car.pos.y = getTerrainHeight(car.pos.x, car.pos.z);
+        car.visual.root.rotation.y = car.yaw;
+      }
+    }
+
+    const isWorkHours = this.saveData.world.timeOfDay >= 8 && this.saveData.world.timeOfDay <= 18;
+    for (const npc of this.npcs) {
+      if (npc.pos.distanceTo(this.player.pos) > 160) continue;
+      const dest = isWorkHours ? npc.work : npc.home;
+      const dx = dest.x - npc.pos.x;
+      const dz = dest.z - npc.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.8) {
+        npc.yaw = Math.atan2(dx, dz);
+        npc.pos.x += Math.sin(npc.yaw) * 2.2 * dt;
+        npc.pos.z += Math.cos(npc.yaw) * 2.2 * dt;
+        npc.pos.y = getTerrainHeight(npc.pos.x, npc.pos.z);
+        npc.rig.group.rotation.y = npc.yaw;
+        npc.state = 'WALK';
+        this.animateRig(npc.rig, 'walk', simTime);
+      } else {
+        npc.state = 'IDLE';
+        this.animateRig(npc.rig, 'idle', simTime);
+      }
+    }
+
+    for (const b of this.builtObjects) {
+      if (b.type === 'turbine') {
+        const hub = b.mesh.getObjectByName('turbineHub');
+        if (hub) hub.rotation.z += dt * 2.5;
+      } else if (b.type === 'boost' && this.player.vehicleId) {
+        const v = this.vehicles.get(this.player.vehicleId);
+        if (v && v.pos.distanceTo(b.mesh.position) < 4.5) {
+          v.speed = Math.min(v.spec.maxSpeed * 1.45, v.speed + 26 * dt);
+        }
+      }
+    }
+
+    for (let i = this.collectibles.length - 1; i >= 0; i--) {
+      const c = this.collectibles[i];
+      c.mesh.rotation.y += dt * 2;
+      if (c.pos.distanceTo(this.player.pos) < 2.6) {
+        this.worldGroup.remove(c.mesh);
+        this.collectibles.splice(i, 1);
+        this.saveData.world.collectedIds.push(c.id);
+        this.saveData.player.money += 500;
+        this.saveData.player.reputation += 10;
+        this.sound.playTone(880, 0.18, 'triangle');
+        this.toast('Thu thập Lõi Năng Lượng! +$500 & +10 Danh tiếng', 'ok');
+      }
+    }
+
+    const activeVeh = this.player.vehicleId ? this.vehicles.get(this.player.vehicleId) : null;
+    const raceTick = this.race.update(dt, activeVeh);
+    if (raceTick && raceTick.nextTarget) {
+      this.raceMarker.visible = true;
+      const my = getTerrainHeight(raceTick.nextTarget.x, raceTick.nextTarget.z) + 5;
+      this.raceMarker.position.set(raceTick.nextTarget.x, my, raceTick.nextTarget.z);
+      this.raceMarker.rotation.y += dt * 2;
+    } else if (this.race.state === 'IDLE' || this.race.state === 'FINISHED') {
+      this.raceMarker.visible = false;
+    }
+
+    this.businessIncomeTimer += dt;
+    if (this.businessIncomeTimer >= 15) {
+      this.businessIncomeTimer = 0;
+      let total = 0;
+      for (const bid of this.saveData.economy.ownedBusinesses) {
+        const b = BUSINESS_CATALOG.find((x) => x.id === bid);
+        if (b) total += Math.round(b.incomePerMin * 0.25);
+      }
+      if (total > 0) {
+        const bonus = 1 + (this.saveData.player.skills.negotiation - 1) * 0.12;
+        const earned = Math.round(total * bonus);
+        this.saveData.player.money += earned;
+        this.toast(`Doanh thu kinh doanh: +$${earned}`, 'ok');
+      }
+    }
+
+    this.replay.record(dt, simTime, () => this.captureReplaySnapshot());
+
+    this.autosaveTimer += dt;
+    if (this.autosaveTimer >= 25) {
+      this.autosaveTimer = 0;
+      this.persistSave(false);
+    }
+
+    this.physicsTimeMs = performance.now() - t0;
+  }
+
+  updateCharacter(dt) {
+    const p = this.player;
+    let inputForward = (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
+    let inputRight = (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
+    inputForward -= this.touchMove.y;
+    inputRight += this.touchMove.x;
+
+    const fwdX = -Math.sin(this.camYaw);
+    const fwdZ = -Math.cos(this.camYaw);
+    const rightX = Math.cos(this.camYaw);
+    const rightZ = -Math.sin(this.camYaw);
+
+    let mx = fwdX * inputForward + rightX * inputRight;
+    let mz = fwdZ * inputForward + rightZ * inputRight;
+    const mag = Math.hypot(mx, mz);
+    if (mag > 0.01) { mx /= mag; mz /= mag; }
+
+    const sprinting = this.keys.has('ShiftLeft') && this.saveData.player.stamina > 5 && mag > 0.1;
+    const staminaSkill = 1 + (this.saveData.player.skills.stamina - 1) * 0.1;
+    const targetSpeed = mag > 0.05 ? (p.inWater ? 4.2 : (sprinting ? 10.5 * staminaSkill : 6.0)) : 0;
+
+    if (sprinting) this.saveData.player.stamina = Math.max(0, this.saveData.player.stamina - 18 * dt);
+    else this.saveData.player.stamina = Math.min(100, this.saveData.player.stamina + 14 * dt);
+
+    const accel = p.grounded ? 18 : 5;
+    p.vel.x += (mx * targetSpeed - p.vel.x) * Math.min(1, accel * dt);
+    p.vel.z += (mz * targetSpeed - p.vel.z) * Math.min(1, accel * dt);
+
+    if (mag > 0.05) {
+      const targetYaw = Math.atan2(mx, mz);
+      let diff = targetYaw - p.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      p.yaw += diff * Math.min(1, 12 * dt);
+    }
+
+    if (this.keys.has('Space') && p.grounded && !p.inWater) {
+      p.vel.y = 8.4;
+      p.grounded = false;
+      this.sound.playTone(260, 0.09);
+    }
+    p.vel.y -= 21 * dt;
+
+    p.pos.x += p.vel.x * dt;
+    p.pos.z += p.vel.z * dt;
+    p.pos.y += p.vel.y * dt;
+
+    const lim = WORLD_SIZE * 0.48;
+    p.pos.x = Math.max(-lim, Math.min(lim, p.pos.x));
+    p.pos.z = Math.max(-lim, Math.min(lim, p.pos.z));
+
+    this.resolveHorizontalCollision(p.pos, 0.45);
+
+    const groundH = this.getSurfaceHeightAt(p.pos.x, p.pos.z);
+    if (groundH < WATER_LEVEL - 0.6 && p.pos.y <= WATER_LEVEL - 0.5) {
+      p.inWater = true;
+      p.pos.y = WATER_LEVEL - 0.5;
+      p.vel.y = 0;
+      p.grounded = true;
+    } else {
+      p.inWater = false;
+      if (p.pos.y <= groundH) {
+        p.pos.y = groundH;
+        p.vel.y = 0;
+        p.grounded = true;
+      } else {
+        p.grounded = false;
+      }
+    }
+
+    p.rig.group.visible = true;
+    p.rig.group.position.copy(p.pos);
+    p.rig.group.rotation.y = p.yaw;
+
+    const hSpeed = Math.hypot(p.vel.x, p.vel.z);
+    p.animState = p.inWater ? 'swim' : (!p.grounded ? 'jump' : (hSpeed > 7.5 ? 'sprint' : (hSpeed > 0.4 ? 'walk' : 'idle')));
+    p.animTime += dt * (p.animState === 'sprint' ? 1.5 : 1.0);
+    this.animateRig(p.rig, p.animState, p.animTime);
+
+    this.sound.updateVehicleEngine(false, 0);
+    this.sound.playFootstep(dt, hSpeed > 0.6 && p.grounded, p.inWater);
+    this.sound.updateDistrictAmbient(getDistrictAt(p.pos.x, p.pos.z).ambientFreq);
+  }
+
+  animateRig(rig, state, t) {
+    if (state === 'idle') {
+      rig.leftArm.rotation.x *= 0.85;
+      rig.rightArm.rotation.x *= 0.85;
+      rig.leftLeg.rotation.x *= 0.85;
+      rig.rightLeg.rotation.x *= 0.85;
+    } else if (state === 'walk' || state === 'sprint') {
+      const amp = state === 'sprint' ? 0.95 : 0.55;
+      const swing = Math.sin(t * 9) * amp;
+      rig.leftLeg.rotation.x = swing;
+      rig.rightLeg.rotation.x = -swing;
+      rig.leftArm.rotation.x = -swing * 0.8;
+      rig.rightArm.rotation.x = swing * 0.8;
+    } else if (state === 'jump') {
+      rig.leftArm.rotation.x = -2.2;
+      rig.rightArm.rotation.x = -2.2;
+      rig.leftLeg.rotation.x = 0.4;
+      rig.rightLeg.rotation.x = -0.3;
+    } else if (state === 'swim') {
+      rig.leftArm.rotation.x = -1.6 + Math.sin(t * 7) * 0.8;
+      rig.rightArm.rotation.x = -1.6 - Math.sin(t * 7) * 0.8;
+      rig.leftLeg.rotation.x = Math.sin(t * 10) * 0.5;
+      rig.rightLeg.rotation.x = -Math.sin(t * 10) * 0.5;
+    }
+  }
+
+  updateDrivenVehicle(dt) {
+    const v = this.vehicles.get(this.player.vehicleId);
+    if (!v) { this.player.vehicleId = null; return; }
+
+    const drivingBonus = 1 + (this.saveData.player.skills.driving - 1) * 0.08 + (v.upgradeLevel - 1) * 0.1;
+    const throttle = (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0) - this.touchMove.y;
+    const steerIn = (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) - (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - this.touchMove.x;
+
+    const maxSpd = v.spec.maxSpeed * drivingBonus;
+    if (Math.abs(throttle) > 0.05) {
+      v.speed += throttle * v.spec.accel * drivingBonus * dt;
+    } else {
+      v.speed *= Math.max(0, 1 - dt * 2.2);
+    }
+    v.speed = Math.max(-maxSpd * 0.4, Math.min(maxSpd, v.speed));
+
+    v.steer += (steerIn * 0.5 - v.steer) * Math.min(1, 10 * dt);
+    const turnFactor = v.type === 'vtol' ? 1 : Math.min(1, Math.abs(v.speed) / 4);
+    v.yaw += steerIn * v.spec.turn * turnFactor * (v.speed >= -0.1 ? 1 : -1) * dt;
+
+    const nx = v.pos.x + Math.sin(v.yaw) * v.speed * dt;
+    const nz = v.pos.z + Math.cos(v.yaw) * v.speed * dt;
+    const groundAtNext = this.getSurfaceHeightAt(nx, nz);
+
+    if (v.type === 'boat') {
+      if (groundAtNext <= WATER_LEVEL + 0.25) {
+        v.pos.x = nx; v.pos.z = nz;
+      } else {
+        v.speed *= -0.25;
+      }
+      v.pos.y = WATER_LEVEL + Math.sin(this.clock.simTime * 3) * 0.12;
+    } else if (v.type === 'vtol') {
+      v.pos.x = nx; v.pos.z = nz;
+      const climb = (this.keys.has('Space') ? 1 : 0) - (this.keys.has('ShiftLeft') ? 1 : 0);
+      v.altitudeVel += (climb * 14 - v.altitudeVel) * Math.min(1, 5 * dt);
+      v.pos.y = Math.max(groundAtNext + 0.2, Math.min(120, v.pos.y + v.altitudeVel * dt));
+      for (const r of v.visual.rotors) r.rotation.y += dt * 24;
+
+      if (v.pos.y >= 45 && Math.hypot(v.pos.x - 15, v.pos.z + 210) < 90) {
+        this.missions.completeObjective('vtol_altitude');
+      }
+    } else {
+      v.pos.x = nx; v.pos.z = nz;
+      this.resolveHorizontalCollision(v.pos, v.spec.width * 0.65);
+      v.pos.y = Math.max(WATER_LEVEL + 0.1, this.getSurfaceHeightAt(v.pos.x, v.pos.z));
+      v.visual.chassis.rotation.z = -v.steer * Math.min(1, Math.abs(v.speed) / 25) * 0.14;
+      v.visual.chassis.position.y = Math.sin(this.clock.simTime * 14) * Math.min(0.04, Math.abs(v.speed) * 0.0015);
+    }
+
+    v.visual.root.rotation.y = v.yaw;
+    v.wheelSpin += v.speed * dt * 2.5;
+    for (const w of v.visual.wheels) {
+      w.mesh.rotation.x = v.wheelSpin;
+      if (w.isFront) w.pivot.rotation.y = v.steer * 0.7;
+    }
+
+    this.player.pos.copy(v.pos);
+    this.player.yaw = v.yaw;
+    this.player.rig.group.visible = false;
+    this.sound.updateVehicleEngine(true, v.speed / maxSpd);
+  }
+
+  updateCamera(renderDt) {
+    if (this.mode === GameMode.PHOTO || (this.mode === GameMode.DIRECTOR && !this.director.playing)) {
+      const spd = 18 * renderDt;
+      const fwd = new THREE.Vector3(-Math.sin(this.photoCam.yaw), 0, -Math.cos(this.photoCam.yaw));
+      const right = new THREE.Vector3(Math.cos(this.photoCam.yaw), 0, -Math.sin(this.photoCam.yaw));
+      if (this.keys.has('KeyW')) this.photoCam.pos.addScaledVector(fwd, spd);
+      if (this.keys.has('KeyS')) this.photoCam.pos.addScaledVector(fwd, -spd);
+      if (this.keys.has('KeyD')) this.photoCam.pos.addScaledVector(right, spd);
+      if (this.keys.has('KeyA')) this.photoCam.pos.addScaledVector(right, -spd);
+      if (this.keys.has('Space')) this.photoCam.pos.y += spd;
+      if (this.keys.has('ShiftLeft')) this.photoCam.pos.y -= spd;
+      this.camera.fov = this.mode === GameMode.PHOTO ? this.photoCam.fov : 55;
+      this.camera.updateProjectionMatrix();
+      this.camera.position.copy(this.photoCam.pos);
+      this.camera.rotation.order = 'YXZ';
+      this.camera.rotation.set(-this.photoCam.pitch, this.photoCam.yaw, this.mode === GameMode.PHOTO ? THREE.MathUtils.degToRad(this.photoCam.roll) : 0);
+      if (this.mode === GameMode.PHOTO) this.renderer.toneMappingExposure = this.photoCam.exposure;
+      return;
+    }
+
+    if (this.mode === GameMode.DIRECTOR && this.director.playing && this.director.curvePos && this.director.curveLook) {
+      this.director.elapsed += renderDt;
+      const u = Math.min(1, this.director.elapsed / this.director.duration);
+      const p = this.director.curvePos.getPoint(u);
+      const look = this.director.curveLook.getPoint(u);
+      this.camera.position.copy(p);
+      this.camera.lookAt(look);
+      if (u >= 1) {
+        this.director.playing = false;
+        this.stopDirectorRecording();
+        this.toast('Hoàn tất phát đoạn quay Cinematic!', 'ok');
+      }
+      return;
+    }
+
+    const target = this.tempVec.copy(this.player.pos);
+    target.y += this.player.vehicleId ? 2.1 : 1.65;
+
+    const desiredDist = this.player.vehicleId ? 9.5 : this.camDist;
+    const horiz = Math.cos(this.camPitch) * desiredDist;
+    const idealPos = new THREE.Vector3(
+      target.x + Math.sin(this.camYaw) * horiz,
+      target.y + Math.sin(this.camPitch) * desiredDist,
+      target.z + Math.cos(this.camYaw) * horiz
+    );
+
+    const dir = idealPos.clone().sub(target);
+    const maxLen = dir.length();
+    dir.normalize();
+    let safeDist = maxLen;
+    for (let step = 1.2; step <= maxLen; step += 0.7) {
+      const px = target.x + dir.x * step;
+      const py = target.y + dir.y * step;
+      const pz = target.z + dir.z * step;
+      if (py < getTerrainHeight(px, pz) + 0.45) { safeDist = Math.max(1.5, step - 0.6); break; }
+      let hitWall = false;
+      for (const c of this.colliders) {
+        if (!c.isRamp && px >= c.minX && px <= c.maxX && pz >= c.minZ && pz <= c.maxZ && py >= c.minY && py <= c.maxY) {
+          hitWall = true; break;
+        }
+      }
+      if (hitWall) { safeDist = Math.max(1.5, step - 0.6); break; }
+    }
+
+    const finalPos = target.clone().addScaledVector(dir, safeDist);
+    this.camCurrentPos.lerp(finalPos, Math.min(1, 12 * renderDt));
+    this.camera.position.copy(this.camCurrentPos);
+    this.camera.lookAt(target);
+
+    const v = this.player.vehicleId ? this.vehicles.get(this.player.vehicleId) : null;
+    const targetFov = v ? Math.min(76, 60 + Math.abs(v.speed) * 0.35) : 60;
+    if (Math.abs(this.camera.fov - targetFov) > 0.1) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, 6 * renderDt);
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  captureReplaySnapshot() {
+    const vehicles = {};
+    for (const [id, v] of this.vehicles.entries()) {
+      vehicles[id] = { x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: v.yaw, steer: v.steer, wheelSpin: v.wheelSpin };
+    }
+    return {
+      player: {
+        x: this.player.pos.x, y: this.player.pos.y, z: this.player.pos.z,
+        yaw: this.player.yaw, animState: this.player.animState, animTime: this.player.animTime,
+        vehicleId: this.player.vehicleId,
+      },
+      vehicles,
+      npcs: this.npcs.map((n) => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z, yaw: n.yaw, state: n.state })),
+    };
+  }
+
+  applyReplayState(a, b, alpha) {
+    const lerp = (u, v) => u + (v - u) * alpha;
+    this.player.pos.set(lerp(a.player.x, b.player.x), lerp(a.player.y, b.player.y), lerp(a.player.z, b.player.z));
+    this.player.yaw = lerp(a.player.yaw, b.player.yaw);
+    this.player.vehicleId = a.player.vehicleId;
+    this.player.rig.group.visible = !a.player.vehicleId;
+    this.player.rig.group.position.copy(this.player.pos);
+    this.player.rig.group.rotation.y = this.player.yaw;
+    this.animateRig(this.player.rig, a.player.animState, lerp(a.player.animTime, b.player.animTime));
+
+    for (const [id, v] of this.vehicles.entries()) {
+      const va = a.vehicles[id];
+      const vb = b.vehicles[id];
+      if (!va || !vb) continue;
+      v.pos.set(lerp(va.x, vb.x), lerp(va.y, vb.y), lerp(va.z, vb.z));
+      v.yaw = lerp(va.yaw, vb.yaw);
+      v.visual.root.rotation.y = v.yaw;
+    }
+
+    for (let i = 0; i < this.npcs.length; i++) {
+      const na = a.npcs[i]; const nb = b.npcs[i];
+      if (!na || !nb) continue;
+      this.npcs[i].pos.set(lerp(na.x, nb.x), lerp(na.y, nb.y), lerp(na.z, nb.z));
+      this.npcs[i].rig.group.rotation.y = lerp(na.yaw, nb.yaw);
+    }
+  }
+
+  restoreLiveSnapshot(snap) {
+    this.applyReplayState(snap, snap, 0);
+  }
+
+  loop(nowMs) {
+    requestAnimationFrame((t) => this.loop(t));
+    const isSim = this.mode === GameMode.PLAYING || this.mode === GameMode.BUILDER;
+    const frame = this.clock.tick(nowMs, isSim, (dt, simT) => this.stepSimulation(dt, simT));
+
+    if (this.waterUniforms) this.waterUniforms.uTime.value = nowMs * 0.001;
+
+    if (this.mode === GameMode.REPLAY) {
+      this.replay.update(frame.renderDt, (a, b, alpha) => this.applyReplayState(a, b, alpha));
+      document.getElementById('replay-scrub').value = (this.replay.playTime / this.replay.duration).toFixed(3);
+      document.getElementById('replay-time').textContent = `${this.replay.playTime.toFixed(1)}s / ${this.replay.duration.toFixed(1)}s`;
+    }
+
+    if (this.mode !== GameMode.MENU && this.mode !== GameMode.BOOT) {
+      this.updateCamera(frame.renderDt);
+      if (this.mode === GameMode.BUILDER) this.updateBuilderPreview();
+      this.renderFrame();
+
+      this.hudTickTimer += frame.renderDt;
+      if (this.hudTickTimer >= 0.1) {
+        this.hudTickTimer = 0;
+        this.updateHUD();
+        this.drawMinimap();
+        this.updateInteractionPrompt();
+        this.updateAdaptiveQuality(frame.fps);
+        if (this.debugVisible) this.updateDebugOverlay(frame);
+      }
+    }
+  }
+
+  renderFrame() {
+    const preset = QUALITY_PRESETS[this.saveData.settings.quality] || QUALITY_PRESETS.medium;
+    if (preset.bloom) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
+  }
+
+  updateAdaptiveQuality(fps) {
+    if (!this.saveData.settings.adaptiveQuality) return;
+    const order = ['low', 'medium', 'high', 'ultra'];
+    const idx = order.indexOf(this.saveData.settings.quality);
+    if (fps < 32) {
+      this.adaptiveLowFrames++;
+      this.adaptiveHighFrames = 0;
+      if (this.adaptiveLowFrames > 35 && idx > 0) {
+        this.adaptiveLowFrames = 0;
+        this.saveData.settings.quality = order[idx - 1];
+        this.applySettings(this.saveData.settings);
+        this.toast(`Adaptive Quality giảm xuống ${this.saveData.settings.quality.toUpperCase()} để giữ ổn định FPS.`);
+      }
+    } else if (fps > 56) {
+      this.adaptiveHighFrames++;
+      this.adaptiveLowFrames = 0;
+      if (this.adaptiveHighFrames > 90 && idx < order.length - 1) {
+        this.adaptiveHighFrames = 0;
+        this.saveData.settings.quality = order[idx + 1];
+        this.applySettings(this.saveData.settings);
+      }
+    }
+  }
+
+  applySettings(settings) {
+    this.saveData.settings = JSON.parse(JSON.stringify(settings));
+    const p = QUALITY_PRESETS[settings.quality] || QUALITY_PRESETS.medium;
+    const dpr = Math.min(p.pixelRatio, window.devicePixelRatio || 1);
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.composer.setSize(window.innerWidth, window.innerHeight);
+    this.camera.far = p.drawDist;
+    this.camera.updateProjectionMatrix();
+    this.renderer.shadowMap.enabled = p.shadows;
+    this.sunLight.castShadow = p.shadows;
+    this.sunLight.shadow.mapSize.set(p.shadowMap, p.shadowMap);
+    if (this.sunLight.shadow.map) { this.sunLight.shadow.map.dispose(); this.sunLight.shadow.map = null; }
+    this.sound.applyVolumes(settings.volumes);
+  }
+
+  persistSave(notify = true) {
+    this.saveData.player.pos = { x: this.player.pos.x, y: this.player.pos.y, z: this.player.pos.z };
+    this.saveData.player.yaw = this.player.yaw;
+    this.saveData.missions = this.missions.serialize();
+    this.saveData.world.builtObjects = this.builtObjects.map((b) => ({ id: b.id, type: b.type, pos: { ...b.pos }, yaw: b.yaw }));
+    for (const [vid, v] of this.vehicles.entries()) {
+      if (this.saveData.vehicles.garage[vid]) {
+        this.saveData.vehicles.garage[vid].pos = { x: v.pos.x, y: v.pos.y, z: v.pos.z };
+        this.saveData.vehicles.garage[vid].yaw = v.yaw;
+      }
+    }
+    const res = this.saveSystem.save(this.saveData);
+    if (notify) {
+      if (res.ok) this.toast('Đã lưu tiến trình thành công!', 'ok');
+      else this.toast(res.error || 'Lưu thất bại!', 'err');
+    }
+    return res;
+  }
+
+  startNewGame() {
+    this.sound.init();
+    const fresh = createDefaultSaveData();
+    this.buildWorldFromSave(fresh);
+    this.persistSave(false);
+    this.enterPlayingState();
+    this.sound.startMusic();
+    this.toast('Khởi tạo phiên chơi mới tại Solaris Bay V2.0!', 'ok');
+  }
+
+  continueGame() {
+    this.sound.init();
+    const res = this.saveSystem.load();
+    this.buildWorldFromSave(res.data);
+    this.enterPlayingState();
+    this.sound.startMusic();
+    if (res.source === 'backup') this.toast('Bản lưu chính lỗi — đã khôi phục tự động từ bản sao lưu!', 'ok');
+    else if (res.source === 'migrated_v1') this.toast('Đã chuyển đổi dữ liệu lưu từ V1 sang V2!', 'ok');
+  }
+
+  enterPlayingState() {
+    this.mode = GameMode.PLAYING;
+    this.sound.resume();
+    for (const id of ['main-menu', 'pause-modal', 'phone-modal', 'dialogue-modal', 'settings-modal', 'builder-bar', 'replay-bar', 'photo-bar', 'director-bar']) {
+      document.getElementById(id).classList.add('hidden');
+    }
+    document.getElementById('hud').classList.remove('hidden');
+    if ('ontouchstart' in window) document.getElementById('mobile-controls').classList.remove('hidden');
+  }
+
+  returnToMainMenu() {
+    this.persistSave(false);
+    this.sound.stopMusic();
+    this.clearWorldRuntime();
+    this.mode = GameMode.MENU;
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('pause-modal').classList.add('hidden');
+    document.getElementById('mobile-controls').classList.add('hidden');
+    document.getElementById('main-menu').classList.remove('hidden');
+    this.refreshMainMenuState();
+  }
+
+  refreshMainMenuState() {
+    const btn = document.getElementById('btn-continue');
+    const meta = document.getElementById('save-meta-info');
+    const summary = this.saveSystem.getSummary();
+    if (summary) {
+      btn.disabled = false;
+      meta.textContent = `Bản lưu gần nhất: $${summary.money.toLocaleString()} • Danh tiếng ${summary.reputation} • ${summary.completedMissions} chương hoàn thành`;
+    } else {
+      btn.disabled = true;
+      meta.textContent = 'Chưa có bản lưu V2.0 nào.';
+    }
+  }
+
+  toggleVehicle() {
+    if (this.player.vehicleId) {
+      const v = this.vehicles.get(this.player.vehicleId);
+      const exitPos = new THREE.Vector3(v.pos.x - Math.cos(v.yaw) * 2.6, v.pos.y + 0.2, v.pos.z + Math.sin(v.yaw) * 2.6);
+      this.resolveHorizontalCollision(exitPos, 0.5);
+      exitPos.y = Math.max(WATER_LEVEL, this.getSurfaceHeightAt(exitPos.x, exitPos.z));
+      this.player.pos.copy(exitPos);
+      this.player.vehicleId = null;
+      this.player.rig.group.visible = true;
+      v.speed = 0;
+      this.sound.playTone(320, 0.1);
+      return;
+    }
+
+    let nearest = null;
+    let best = 4.6;
+    for (const v of this.vehicles.values()) {
+      const d = v.pos.distanceTo(this.player.pos);
+      if (d < best) { best = d; nearest = v; }
+    }
+    if (nearest) {
+      this.player.vehicleId = nearest.id;
+      this.sound.playTone(440, 0.12);
+      this.toast(`Đang lái: ${nearest.name}`);
+    }
+  }
+
+  interactNearest() {
+    if (this.player.vehicleId) return;
+    let nearest = null;
+    let best = 4.2;
+    for (const n of this.npcs) {
+      const d = n.pos.distanceTo(this.player.pos);
+      if (d < best) { best = d; nearest = n; }
+    }
+    if (!nearest) return;
+
+    this.mode = GameMode.DIALOGUE;
+    const dlg = this.missions.getDialogueForNpc(nearest.id, this.saveData.npcs.memory);
+    document.getElementById('dlg-npc-name').textContent = nearest.name;
+    document.getElementById('dlg-text').textContent = dlg.text;
+    const container = document.getElementById('dlg-choices');
+    container.innerHTML = '';
+    for (const ch of dlg.choices) {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-primary';
+      btn.textContent = ch.label;
+      btn.onclick = () => {
+        if (ch.action === 'decision_green' || ch.action === 'decision_tech') {
+          this.saveData.world.cityDecision = ch.action;
+          this.saveData.npcs.memory.elena = ch.action === 'decision_green' ? 'Năng lượng xanh' : 'Công nghệ cao';
+          this.applyCityDecisionVisuals(ch.action);
+        }
+        if (ch.action === 'unlock_vtol') {
+          if (!this.saveData.vehicles.ownedIds.includes('vtol_airport')) {
+            this.saveData.vehicles.ownedIds.push('vtol_airport');
+          }
+          this.toast('Aether VTOL đã sẵn sàng tại sân bay Solaris!', 'ok');
+        }
+        if (ch.objective) this.missions.completeObjective(ch.objective);
+        this.enterPlayingState();
+      };
+      container.appendChild(btn);
+    }
+    document.getElementById('dialogue-modal').classList.remove('hidden');
+  }
+
+  updateInteractionPrompt() {
+    const el = document.getElementById('interaction-prompt');
+    if (this.mode !== GameMode.PLAYING) { el.classList.add('hidden'); return; }
+    if (!this.player.vehicleId) {
+      for (const n of this.npcs) {
+        if (n.pos.distanceTo(this.player.pos) < 4.2) {
+          el.textContent = `[E] Nói chuyện với ${n.name}`;
+          el.classList.remove('hidden');
+          return;
+        }
+      }
+      for (const v of this.vehicles.values()) {
+        if (v.pos.distanceTo(this.player.pos) < 4.6) {
+          el.textContent = `[F] Lên phương tiện: ${v.name}`;
+          el.classList.remove('hidden');
+          return;
+        }
+      }
+    }
+    el.classList.add('hidden');
+  }
+
+  updateBuilderPreview() {
+    if (!this.builderState.ghost) {
+      this.builderState.ghost = this.createBuiltMesh(this.builderState.type, true);
+      this.worldGroup.add(this.builderState.ghost);
+    }
+    this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    const hits = this.raycaster.intersectObject(this.terrainMesh);
+    if (hits.length > 0 && hits[0].distance < 70) {
+      const p = hits[0].point.clone();
+      if (this.builderState.gridSnap) {
+        p.x = Math.round(p.x / 2) * 2;
+        p.z = Math.round(p.z / 2) * 2;
+        p.y = getTerrainHeight(p.x, p.z);
+      }
+      this.builderState.targetPos.copy(p);
+      this.builderState.ghost.position.copy(p);
+      this.builderState.ghost.rotation.y = this.builderState.yaw;
+      this.builderState.valid = p.y >= WATER_LEVEL + 0.1;
+      this.builderState.ghost.visible = true;
+    } else {
+      this.builderState.valid = false;
+      this.builderState.ghost.visible = false;
+    }
+  }
+
+  toggleBuilderMode() {
+    if (this.mode === GameMode.BUILDER) {
+      if (this.builderState.ghost) {
+        this.worldGroup.remove(this.builderState.ghost);
+        disposeObject3D(this.builderState.ghost);
+        this.builderState.ghost = null;
+      }
+      this.enterPlayingState();
+      return;
+    }
+    if (this.mode !== GameMode.PLAYING) return;
+    this.mode = GameMode.BUILDER;
+    document.getElementById('builder-bar').classList.remove('hidden');
+  }
+
+  toggleReplayMode() {
+    if (this.mode === GameMode.REPLAY) {
+      this.replay.exit((snap) => this.restoreLiveSnapshot(snap));
+      this.enterPlayingState();
+      return;
+    }
+    if (this.mode !== GameMode.PLAYING) return;
+    if (!this.replay.enter(() => this.captureReplaySnapshot())) {
+      this.toast('Chưa đủ dữ liệu Replay (hãy di chuyển vài giây trước).', 'err');
+      return;
+    }
+    this.mode = GameMode.REPLAY;
+    document.getElementById('replay-bar').classList.remove('hidden');
+  }
+
+  togglePhotoMode() {
+    if (this.mode === GameMode.PHOTO) {
+      this.renderer.toneMappingExposure = 1.1;
+      this.enterPlayingState();
+      return;
+    }
+    if (this.mode !== GameMode.PLAYING) return;
+    this.photoCam.pos.copy(this.camera.position);
+    this.photoCam.yaw = this.camYaw;
+    this.photoCam.pitch = this.camPitch;
+    this.mode = GameMode.PHOTO;
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('photo-bar').classList.remove('hidden');
+  }
+
+  toggleDirectorMode() {
+    if (this.mode === GameMode.DIRECTOR) {
+      this.director.playing = false;
+      this.stopDirectorRecording();
+      this.enterPlayingState();
+      return;
+    }
+    if (this.mode !== GameMode.PLAYING) return;
+    this.photoCam.pos.copy(this.camera.position);
+    this.photoCam.yaw = this.camYaw;
+    this.photoCam.pitch = this.camPitch;
+    this.director.playing = false;
+    this.mode = GameMode.DIRECTOR;
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('director-bar').classList.remove('hidden');
+    document.getElementById('director-kf-count').textContent = `Keyframes: ${this.director.keyframes.length}`;
+  }
+
+  addDirectorKeyframe() {
+    const pos = this.photoCam.pos.clone();
+    const fwd = new THREE.Vector3(
+      -Math.sin(this.photoCam.yaw) * Math.cos(this.photoCam.pitch),
+      -Math.sin(this.photoCam.pitch),
+      -Math.cos(this.photoCam.yaw) * Math.cos(this.photoCam.pitch)
+    );
+    const look = pos.clone().addScaledVector(fwd, 12);
+    this.director.keyframes.push({ pos, look });
+    document.getElementById('director-kf-count').textContent = `Keyframes: ${this.director.keyframes.length}`;
+    this.toast(`Đã thêm Keyframe #${this.director.keyframes.length}`, 'ok');
+  }
+
+  playDirectorSequence(recordVideo = false) {
+    if (this.director.keyframes.length < 2) {
+      this.toast('Cần ít nhất 2 Keyframe để phát đường bay spline Cinematic.', 'err');
+      return;
+    }
+    this.director.curvePos = new THREE.CatmullRomCurve3(this.director.keyframes.map((k) => k.pos));
+    this.director.curveLook = new THREE.CatmullRomCurve3(this.director.keyframes.map((k) => k.look));
+    this.director.duration = parseFloat(document.getElementById('dir-duration').value) || 8;
+    this.director.elapsed = 0;
+    this.director.playing = true;
+
+    if (recordVideo) {
+      if (typeof MediaRecorder === 'undefined' || !this.renderer.domElement.captureStream) {
+        this.toast('Trình duyệt không hỗ trợ ghi video MediaRecorder.', 'err');
+      } else {
+        try {
+          const stream = this.renderer.domElement.captureStream(30);
+          this.director.recordedChunks = [];
+          this.director.recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+          this.director.recorder.ondataavailable = (e) => { if (e.data.size > 0) this.director.recordedChunks.push(e.data); };
+          this.director.recorder.onstop = () => {
+            const blob = new Blob(this.director.recordedChunks, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `solaris_director_${Date.now()}.webm`;
+            a.click();
+            URL.revokeObjectURL(url);
+            this.toast('Đã xuất video WebM từ Director Mode!', 'ok');
+          };
+          this.director.recorder.start();
+          this.toast('Đang ghi hình Cinematic (WebM)...');
+        } catch (err) {
+          this.toast(`Không thể bắt đầu ghi WebM: ${err.message}`, 'err');
+        }
+      }
+    }
+  }
+
+  stopDirectorRecording() {
+    if (this.director.recorder && this.director.recorder.state !== 'inactive') {
+      this.director.recorder.stop();
+    }
+    this.director.recorder = null;
+  }
+
+  renderPhoneTab(tab) {
+    const box = document.getElementById('phone-content');
+    box.innerHTML = '';
+
+    if (tab === 'missions') {
+      const grid = document.createElement('div');
+      grid.className = 'stack';
+      for (const m of MISSION_CATALOG) {
+        const st = this.missions.states[m.id];
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `<strong>${m.title}</strong> <span style="color:var(--accent)">[${st}]</span><br/>${m.description}<br/><span style="color:var(--ok)">Thưởng: $${m.reward.money} • +${m.reward.rep} Danh tiếng</span>`;
+        grid.appendChild(card);
+      }
+      box.appendChild(grid);
+    } else if (tab === 'garage') {
+      const grid = document.createElement('div');
+      grid.className = 'grid-2';
+      for (const [type, spec] of Object.entries(VEHICLE_SPECS)) {
+        const vid = `${type}_owned`;
+        const owned = Object.values(this.saveData.vehicles.garage).some((v) => v.type === type);
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `<strong>${spec.name}</strong> (${type.toUpperCase()})<br/>Tốc độ tối đa: ${Math.round(spec.maxSpeed * 3.6)} km/h<br/>Giá: $${spec.price.toLocaleString()}<br/>`;
+        const btn = document.createElement('button');
+        btn.className = owned ? 'btn btn-primary' : 'btn';
+        btn.style.marginTop = '8px';
+        btn.textContent = owned ? 'Triệu hồi tới gần' : `Mua ($${spec.price})`;
+        btn.onclick = () => {
+          if (!owned) {
+            if (this.saveData.player.money < spec.price) { this.toast('Không đủ tiền!', 'err'); return; }
+            this.saveData.player.money -= spec.price;
+            this.saveData.vehicles.ownedIds.push(vid);
+            const sx = this.player.pos.x + 6;
+            const sz = this.player.pos.z + 6;
+            this.saveData.vehicles.garage[vid] = { type, color: spec.color, upgradeLevel: 1, pos: { x: sx, y: getTerrainHeight(sx, sz), z: sz }, yaw: 0 };
+            this.spawnVehicle(vid, type, sx, sz, 0, spec.color, 1);
+            this.toast(`Đã mua ${spec.name}!`, 'ok');
+            this.renderPhoneTab('garage');
+          } else {
+            const targetVeh = [...this.vehicles.values()].find((v) => v.type === type);
+            if (targetVeh) {
+              const sx = this.player.pos.x + Math.sin(this.player.yaw) * 6;
+              const sz = this.player.pos.z + Math.cos(this.player.yaw) * 6;
+              targetVeh.pos.set(sx, type === 'boat' ? WATER_LEVEL : getTerrainHeight(sx, sz), sz);
+              this.resolveHorizontalCollision(targetVeh.pos, 2.2);
+              this.toast(`Đã triệu hồi ${spec.name} gần bạn!`, 'ok');
+              this.enterPlayingState();
+            }
+          }
+        };
+        card.appendChild(btn);
+        grid.appendChild(card);
+      }
+      box.appendChild(grid);
+    } else if (tab === 'business') {
+      const grid = document.createElement('div');
+      grid.className = 'grid-2';
+      for (const b of BUSINESS_CATALOG) {
+        const owned = this.saveData.economy.ownedBusinesses.includes(b.id);
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `<strong>${b.name}</strong><br/>Thu nhập: $${b.incomePerMin}/phút<br/>Giá: $${b.price}`;
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-primary';
+        btn.style.marginTop = '8px';
+        btn.disabled = owned;
+        btn.textContent = owned ? 'Đang vận hành' : `Mua ($${b.price})`;
+        btn.onclick = () => {
+          if (this.saveData.player.money < b.price) { this.toast('Không đủ tiền!', 'err'); return; }
+          this.saveData.player.money -= b.price;
+          this.saveData.economy.ownedBusinesses.push(b.id);
+          this.missions.completeObjective('own_business');
+          this.toast(`Đã mua ${b.name}!`, 'ok');
+          this.renderPhoneTab('business');
+        };
+        card.appendChild(btn);
+        grid.appendChild(card);
+      }
+      for (const prop of PROPERTY_CATALOG) {
+        const owned = this.saveData.economy.ownedProperties.includes(prop.id);
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `<strong>${prop.name}</strong><br/>Giá: $${prop.price}`;
+        const btn = document.createElement('button');
+        btn.className = 'btn';
+        btn.style.marginTop = '8px';
+        btn.textContent = owned ? 'Dịch chuyển về nhà' : `Mua nhà ($${prop.price})`;
+        btn.onclick = () => {
+          if (!owned) {
+            if (this.saveData.player.money < prop.price) { this.toast('Không đủ tiền!', 'err'); return; }
+            this.saveData.player.money -= prop.price;
+            this.saveData.economy.ownedProperties.push(prop.id);
+            this.toast(`Đã sở hữu ${prop.name}!`, 'ok');
+            this.renderPhoneTab('business');
+          } else {
+            this.player.vehicleId = null;
+            this.player.pos.set(prop.pos.x, getTerrainHeight(prop.pos.x, prop.pos.z) + 0.5, prop.pos.z);
+            this.enterPlayingState();
+          }
+        };
+        card.appendChild(btn);
+        grid.appendChild(card);
+      }
+      box.appendChild(grid);
+    } else if (tab === 'skills') {
+      const labels = {
+        driving: 'Lái xe (+8% tốc độ & gia tốc)',
+        stamina: 'Thể lực (+10% tốc độ chạy nước rút)',
+        negotiation: 'Đàm phán (+12% doanh thu kinh doanh)',
+        engineering: 'Kỹ thuật (Tối ưu hệ thống phương tiện)',
+      };
+      const stack = document.createElement('div');
+      stack.className = 'stack';
+      for (const [k, desc] of Object.entries(labels)) {
+        const lvl = this.saveData.player.skills[k];
+        const cost = lvl * 900;
+        const card = document.createElement('div');
+        card.className = 'item-card row';
+        card.style.justifyContent = 'space-between';
+        card.innerHTML = `<div><strong>${desc}</strong><br/>Cấp hiện tại: ${lvl}</div>`;
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-primary';
+        btn.textContent = `Nâng cấp ($${cost})`;
+        btn.onclick = () => {
+          if (this.saveData.player.money < cost) { this.toast('Không đủ tiền nâng kỹ năng!', 'err'); return; }
+          this.saveData.player.money -= cost;
+          this.saveData.player.skills[k]++;
+          this.toast(`Đã nâng kỹ năng lên cấp ${this.saveData.player.skills[k]}!`, 'ok');
+          this.renderPhoneTab('skills');
+        };
+        card.appendChild(btn);
+        stack.appendChild(card);
+      }
+      box.appendChild(stack);
+    } else if (tab === 'race') {
+      const card = document.createElement('div');
+      card.className = 'item-card stack';
+      const best = this.saveData.economy.raceBestTimes.circuit;
+      card.innerHTML = `<strong>SOLARIS COASTAL CIRCUIT (8 Checkpoint)</strong>
+        <div>Yêu cầu: Ngồi trên Ô tô thể thao, Sedan, SUV hoặc Xe máy.</div>
+        <div>Kỷ lục cá nhân: ${best ? `${best.toFixed(2)}s` : 'Chưa có'}</div>`;
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-primary';
+      btn.textContent = 'Bắt đầu Giải đua ngay';
+      btn.onclick = () => {
+        const activeVeh = this.player.vehicleId ? this.vehicles.get(this.player.vehicleId) : null;
+        if (!this.vehicles.has('race_ai_1')) this.spawnVehicle('race_ai_1', 'sport', 10, 120, 0, '#f97316');
+        if (!this.vehicles.has('race_ai_2')) this.spawnVehicle('race_ai_2', 'sedan', 14, 120, 0, '#eab308');
+        const res = this.race.start(activeVeh, [this.vehicles.get('race_ai_1'), this.vehicles.get('race_ai_2')]);
+        if (!res.ok) { this.toast(res.reason, 'err'); return; }
+        this.enterPlayingState();
+      };
+      card.appendChild(btn);
+      box.appendChild(card);
+    } else if (tab === 'wardrobe') {
+      const grid = document.createElement('div');
+      grid.className = 'grid-2';
+      for (const o of OUTFITS) {
+        const active = this.saveData.player.outfit === o.id;
+        const card = document.createElement('div');
+        card.className = 'item-card row';
+        card.style.justifyContent = 'space-between';
+        card.innerHTML = `<div><strong>${o.name}</strong></div>`;
+        const btn = document.createElement('button');
+        btn.className = active ? 'btn btn-primary' : 'btn';
+        btn.textContent = active ? 'Đang mặc' : 'Chọn';
+        btn.onclick = () => {
+          this.applyOutfit(o.id);
+          this.toast(`Đã thay trang phục: ${o.name}`, 'ok');
+          this.renderPhoneTab('wardrobe');
+        };
+        card.appendChild(btn);
+        grid.appendChild(card);
+      }
+      box.appendChild(grid);
+    }
+  }
+
+  updateHUD() {
+    const d = getDistrictAt(this.player.pos.x, this.player.pos.z);
+    document.getElementById('hud-district').textContent = d.name;
+    const h = Math.floor(this.saveData.world.timeOfDay);
+    const m = Math.floor((this.saveData.world.timeOfDay - h) * 60);
+    document.getElementById('hud-clock').textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} • ${d.id.toUpperCase()}`;
+
+    const activeM = this.missions.getActiveMission();
+    const activeObj = this.missions.getCurrentObjective();
+    document.getElementById('hud-mission-title').textContent = activeM ? activeM.title : 'Hoàn thành toàn bộ cốt truyện!';
+    document.getElementById('hud-mission-obj').textContent = activeObj ? activeObj.text : 'Khám phá tự do (Sandbox)';
+
+    document.getElementById('hud-money').textContent = `$${Math.floor(this.saveData.player.money).toLocaleString()}`;
+    document.getElementById('hud-rep').textContent = this.saveData.player.reputation;
+    document.getElementById('hud-stamina').textContent = `${Math.round(this.saveData.player.stamina)}%`;
+
+    const v = this.player.vehicleId ? this.vehicles.get(this.player.vehicleId) : null;
+    document.getElementById('hud-vehicle-name').textContent = v ? v.name : 'Đi bộ';
+    const spdKmh = v ? Math.abs(v.speed) * 3.6 : Math.hypot(this.player.vel.x, this.player.vel.z) * 3.6;
+    document.getElementById('hud-speed').textContent = `${Math.round(spdKmh)} km/h`;
+
+    const rEl = document.getElementById('hud-race-info');
+    if (this.race.state === 'COUNTDOWN') {
+      rEl.classList.remove('hidden');
+      rEl.textContent = `XUẤT PHÁT SAU: ${Math.ceil(this.race.countdown)}`;
+    } else if (this.race.state === 'RACING') {
+      rEl.classList.remove('hidden');
+      rEl.textContent = `ĐUA: CP ${this.race.playerProgress.cp}/${RACE_CHECKPOINTS.length} • ${this.race.elapsed.toFixed(1)}s`;
+    } else {
+      rEl.classList.add('hidden');
+    }
+  }
+
+  drawMinimap() {
+    const canvas = document.getElementById('minimap-canvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width; const h = canvas.height;
+    const scale = 0.24;
+    ctx.fillStyle = '#081220';
+    ctx.fillRect(0, 0, w, h);
+
+    const toMap = (wx, wz) => [w * 0.5 + (wx - this.player.pos.x) * scale, h * 0.5 + (wz - this.player.pos.z) * scale];
+
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 4;
+    for (const r of ROAD_CORRIDORS) {
+      ctx.beginPath();
+      const [x1, y1] = r.axis === 'x' ? toMap(r.min, r.coord) : toMap(r.coord, r.min);
+      const [x2, y2] = r.axis === 'x' ? toMap(r.max, r.coord) : toMap(r.coord, r.max);
+      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    }
+
+    const obj = this.missions.getCurrentObjective();
+    if (obj?.targetPos) {
+      const [tx, ty] = toMap(obj.targetPos.x, obj.targetPos.z);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5, h * 0.5);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath(); ctx.arc(tx, ty, 4, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = '#22c55e';
+    for (const n of this.npcs) {
+      const [nx, ny] = toMap(n.pos.x, n.pos.z);
+      ctx.fillRect(nx - 2, ny - 2, 4, 4);
+    }
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath(); ctx.arc(w * 0.5, h * 0.5, 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  updateDebugOverlay(frame) {
+    const info = this.renderer.info;
+    document.getElementById('debug-overlay').textContent =
+      `FPS: ${frame.fps.toFixed(1)} (${frame.frameTimeMs.toFixed(1)}ms) | Sim: ${this.physicsTimeMs.toFixed(2)}ms\n` +
+      `DrawCalls: ${info.render.calls} | Tris: ${info.render.triangles} | Geo: ${info.memory.geometries} | Tex: ${info.memory.textures}\n` +
+      `Veh: ${this.vehicles.size} | Traffic: ${this.aiTraffic.length} | NPC: ${this.npcs.length} | Built: ${this.builtObjects.length}`;
+  }
+
+  toast(msg, kind = '') {
+    const el = document.createElement('div');
+    el.className = `toast ${kind}`;
+    el.textContent = msg;
+    document.getElementById('toast-container').appendChild(el);
+    setTimeout(() => el.remove(), 3400);
+  }
+
+  bindBus() {
+    this.bus.on('mission:completed', ({ mission, reward }) => {
+      if (reward) {
+        this.saveData.player.money += reward.money;
+        this.saveData.player.reputation += reward.rep;
+      }
+      this.sound.playTone(740, 0.25, 'triangle');
+      this.toast(`Hoàn thành: ${mission.title}!`, 'ok');
+      this.persistSave(false);
+    });
+
+    this.bus.on('race:finished', (res) => {
+      this.saveData.player.money += res.prize;
+      const prevBest = this.saveData.economy.raceBestTimes.circuit;
+      if (!prevBest || res.time < prevBest) this.saveData.economy.raceBestTimes.circuit = res.time;
+      if (res.podium) this.missions.completeObjective('finish_race_top2');
+      const verdict = res.won ? 'CHIẾN THẮNG HẠNG 1!' : `VỀ ĐÍCH HẠNG ${res.rank}/${res.total}`;
+      this.toast(`${verdict} (${res.time.toFixed(2)}s) • +$${res.prize}`, res.podium ? 'ok' : '');
+    });
+
+    this.bus.on('race:aborted', (msg) => this.toast(msg, 'err'));
+  }
+
+  bindEvents() {
+    window.addEventListener('resize', () => {
+      this.camera.aspect = window.innerWidth / window.innerHeight;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.composer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.addEventListener('blur', () => { this.keys.clear(); this.mouseDown = false; });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.keys.clear();
+        this.sound.pause();
+      } else if (this.mode === GameMode.PLAYING) {
+        this.sound.resume();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      this.keys.add(e.code);
+
+      if (e.code === 'F3') {
+        e.preventDefault();
+        this.debugVisible = !this.debugVisible;
+        document.getElementById('debug-overlay').classList.toggle('hidden', !this.debugVisible);
+        return;
+      }
+      if (e.code === 'F8') {
+        e.preventDefault();
+        if (this.mode === GameMode.PLAYING || this.mode === GameMode.DIRECTOR) this.toggleDirectorMode();
+        return;
+      }
+      if (e.code === 'Escape') {
+        if (this.mode === GameMode.PLAYING) {
+          this.mode = GameMode.PAUSED;
+          this.sound.pause();
+          document.getElementById('pause-modal').classList.remove('hidden');
+        } else if (this.mode === GameMode.PAUSED || this.mode === GameMode.PHONE || this.mode === GameMode.SETTINGS) {
+          this.enterPlayingState();
+        }
+        return;
+      }
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        if (this.mode === GameMode.PLAYING) {
+          this.mode = GameMode.PHONE;
+          this.renderPhoneTab('missions');
+          document.getElementById('phone-modal').classList.remove('hidden');
+        } else if (this.mode === GameMode.PHONE) {
+          this.enterPlayingState();
+        }
+        return;
+      }
+      if (this.mode === GameMode.PLAYING) {
+        if (e.code === 'KeyF') this.toggleVehicle();
+        if (e.code === 'KeyE') this.interactNearest();
+        if (e.code === 'KeyB') this.toggleBuilderMode();
+        if (e.code === 'KeyR') this.toggleReplayMode();
+        if (e.code === 'KeyP') this.togglePhotoMode();
+      } else if (this.mode === GameMode.BUILDER) {
+        if (e.code === 'KeyB') this.toggleBuilderMode();
+        if (e.code === 'KeyQ') this.builderState.yaw += Math.PI * 0.25;
+        if (e.code === 'KeyZ') document.getElementById('btn-builder-undo').click();
+        if (e.code === 'KeyY') document.getElementById('btn-builder-redo').click();
+        if (e.code === 'KeyX') document.getElementById('btn-builder-delete').click();
+      } else if (this.mode === GameMode.REPLAY && e.code === 'KeyR') {
+        this.toggleReplayMode();
+      } else if (this.mode === GameMode.PHOTO && e.code === 'KeyP') {
+        this.togglePhotoMode();
+      } else if (this.mode === GameMode.DIRECTOR && e.code === 'KeyK') {
+        this.addDirectorKeyframe();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+
+    const canvas = document.getElementById('game-canvas');
+    canvas.addEventListener('mousedown', () => { this.mouseDown = true; });
+    window.addEventListener('mouseup', () => { this.mouseDown = false; });
+    window.addEventListener('mousemove', (e) => {
+      if (!this.mouseDown && document.pointerLockElement !== canvas) return;
+      const sens = 0.0032 * this.saveData.settings.cameraSensitivity;
+      if (this.mode === GameMode.PHOTO || (this.mode === GameMode.DIRECTOR && !this.director.playing)) {
+        this.photoCam.yaw -= e.movementX * sens;
+        this.photoCam.pitch = Math.max(-1.2, Math.min(1.2, this.photoCam.pitch + e.movementY * sens));
+      } else if (this.mode === GameMode.PLAYING || this.mode === GameMode.BUILDER || this.mode === GameMode.REPLAY) {
+        this.camYaw -= e.movementX * sens;
+        this.camPitch = Math.max(0.08, Math.min(1.15, this.camPitch + e.movementY * sens));
+      }
+    });
+
+    canvas.addEventListener('click', () => {
+      if (this.mode === GameMode.BUILDER && this.builderState.valid) {
+        document.getElementById('btn-builder-place').click();
+      }
+    });
+
+    const stickZone = document.getElementById('touch-stick-zone');
+    const knob = document.getElementById('touch-stick-knob');
+    const resetStick = () => { this.touchMove.x = 0; this.touchMove.y = 0; knob.style.left = '40px'; knob.style.top = '40px'; };
+    stickZone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const rect = stickZone.getBoundingClientRect();
+      const t = e.touches[0];
+      const dx = Math.max(-40, Math.min(40, t.clientX - (rect.left + 60)));
+      const dy = Math.max(-40, Math.min(40, t.clientY - (rect.top + 60)));
+      knob.style.left = `${40 + dx}px`;
+      knob.style.top = `${40 + dy}px`;
+      this.touchMove.x = dx / 40;
+      this.touchMove.y = dy / 40;
+    }, { passive: false });
+    stickZone.addEventListener('touchend', resetStick);
+    stickZone.addEventListener('touchcancel', resetStick);
+  }
+
+  bindUI() {
+    document.getElementById('btn-new-game').onclick = () => this.startNewGame();
+    document.getElementById('btn-continue').onclick = () => this.continueGame();
+    document.getElementById('btn-resume').onclick = () => this.enterPlayingState();
+    document.getElementById('btn-manual-save').onclick = () => this.persistSave(true);
+    document.getElementById('btn-return-menu').onclick = () => this.returnToMainMenu();
+    document.getElementById('btn-close-phone').onclick = () => this.enterPlayingState();
+
+    const openSettings = () => {
+      const s = this.saveData.settings;
+      document.getElementById('set-quality').value = s.quality;
+      document.getElementById('set-adaptive').checked = s.adaptiveQuality;
+      document.getElementById('set-cam-sens').value = s.cameraSensitivity;
+      document.getElementById('set-vol-master').value = s.volumes.master;
+      document.getElementById('set-vol-music').value = s.volumes.music;
+      document.getElementById('set-vol-sfx').value = s.volumes.sfx;
+      document.getElementById('set-vol-env').value = s.volumes.env;
+      this.prevModeBeforeSettings = this.mode;
+      this.mode = GameMode.SETTINGS;
+      document.getElementById('settings-modal').classList.remove('hidden');
+    };
+    document.getElementById('btn-menu-settings').onclick = openSettings;
+    document.getElementById('btn-open-settings').onclick = openSettings;
+    document.getElementById('btn-close-settings').onclick = () => {
+      document.getElementById('settings-modal').classList.add('hidden');
+      this.mode = this.prevModeBeforeSettings || GameMode.MENU;
+    };
+    document.getElementById('btn-save-settings').onclick = () => {
+      const next = {
+        quality: document.getElementById('set-quality').value,
+        adaptiveQuality: document.getElementById('set-adaptive').checked,
+        cameraSensitivity: parseFloat(document.getElementById('set-cam-sens').value),
+        volumes: {
+          master: parseFloat(document.getElementById('set-vol-master').value),
+          music: parseFloat(document.getElementById('set-vol-music').value),
+          sfx: parseFloat(document.getElementById('set-vol-sfx').value),
+          env: parseFloat(document.getElementById('set-vol-env').value),
+        },
+      };
+      this.applySettings(next);
+      this.persistSave(false);
+      document.getElementById('settings-modal').classList.add('hidden');
+      this.mode = this.prevModeBeforeSettings === GameMode.MENU ? GameMode.MENU : GameMode.PLAYING;
+      this.toast('Đã áp dụng và lưu cài đặt!', 'ok');
+    };
+
+    document.querySelectorAll('.phone-tab').forEach((btn) => {
+      btn.onclick = () => this.renderPhoneTab(btn.dataset.tab);
+    });
+
+    document.getElementById('builder-type').onchange = (e) => {
+      this.builderState.type = e.target.value;
+      if (this.builderState.ghost) {
+        this.worldGroup.remove(this.builderState.ghost);
+        disposeObject3D(this.builderState.ghost);
+        this.builderState.ghost = null;
+      }
+    };
+    document.getElementById('btn-builder-rot').onclick = () => { this.builderState.yaw += Math.PI * 0.25; };
+    document.getElementById('btn-builder-snap').onclick = (e) => {
+      this.builderState.gridSnap = !this.builderState.gridSnap;
+      e.target.textContent = `Grid Snap: ${this.builderState.gridSnap ? 'BẬT' : 'TẮT'}`;
+    };
+    document.getElementById('btn-builder-place').onclick = () => {
+      if (!this.builderState.valid) { this.toast('Vị trí đặt không hợp lệ!', 'err'); return; }
+      const rec = {
+        id: `built_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+        type: this.builderState.type,
+        pos: { x: this.builderState.targetPos.x, y: this.builderState.targetPos.y, z: this.builderState.targetPos.z },
+        yaw: this.builderState.yaw,
+      };
+      if (this.instantiateBuiltObject(rec, true)) this.sound.playTone(520, 0.08);
+    };
+    document.getElementById('btn-builder-delete').onclick = () => {
+      let nearest = null; let best = 20;
+      for (const b of this.builtObjects) {
+        const d = b.mesh.position.distanceTo(this.player.pos);
+        if (d < best) { best = d; nearest = b; }
+      }
+      if (nearest && this.removeBuiltObjectById(nearest.id, true)) this.toast('Đã xóa công trình gần nhất.');
+    };
+    document.getElementById('btn-builder-undo').onclick = () => {
+      const op = this.builderUndoStack.pop();
+      if (!op) return;
+      if (op.action === 'place') this.removeBuiltObjectById(op.record.id, false);
+      else this.instantiateBuiltObject(op.record, false);
+      this.builderRedoStack.push(op);
+    };
+    document.getElementById('btn-builder-redo').onclick = () => {
+      const op = this.builderRedoStack.pop();
+      if (!op) return;
+      if (op.action === 'place') this.instantiateBuiltObject(op.record, false);
+      else this.removeBuiltObjectById(op.record.id, false);
+      this.builderUndoStack.push(op);
+    };
+    document.getElementById('btn-builder-exit').onclick = () => this.toggleBuilderMode();
+
+    document.getElementById('btn-replay-toggle').onclick = (e) => {
+      this.replay.paused = !this.replay.paused;
+      e.target.textContent = this.replay.paused ? 'Phát tiếp' : 'Tạm dừng';
+    };
+    document.getElementById('replay-scrub').oninput = (e) => this.replay.setNormalizedTime(parseFloat(e.target.value));
+    document.getElementById('replay-speed').onchange = (e) => { this.replay.speed = parseFloat(e.target.value); };
+    document.getElementById('btn-replay-exit').onclick = () => this.toggleReplayMode();
+
+    document.getElementById('photo-fov').oninput = (e) => { this.photoCam.fov = parseFloat(e.target.value); };
+    document.getElementById('photo-roll').oninput = (e) => { this.photoCam.roll = parseFloat(e.target.value); };
+    document.getElementById('photo-exp').oninput = (e) => { this.photoCam.exposure = parseFloat(e.target.value); };
+    document.getElementById('btn-photo-capture').onclick = () => {
+      this.renderFrame();
+      const url = this.renderer.domElement.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `solaris_bay_v2_${Date.now()}.png`;
+      a.click();
+      this.toast('Đã xuất ảnh PNG từ bộ đệm đồ họa thực!', 'ok');
+    };
+    document.getElementById('btn-photo-exit').onclick = () => this.togglePhotoMode();
+
+    document.getElementById('btn-dir-add-kf').onclick = () => this.addDirectorKeyframe();
+    document.getElementById('btn-dir-clear-kf').onclick = () => {
+      this.director.keyframes.length = 0;
+      document.getElementById('director-kf-count').textContent = 'Keyframes: 0';
+      this.toast('Đã xóa toàn bộ Keyframe.');
+    };
+    document.getElementById('btn-dir-play').onclick = () => this.playDirectorSequence(false);
+    document.getElementById('btn-dir-record').onclick = () => this.playDirectorSequence(true);
+    document.getElementById('btn-dir-exit').onclick = () => this.toggleDirectorMode();
+
+    document.getElementById('m-btn-jump').ontouchstart = () => this.keys.add('Space');
+    document.getElementById('m-btn-jump').ontouchend = () => this.keys.delete('Space');
+    document.getElementById('m-btn-interact').onclick = () => this.interactNearest();
+    document.getElementById('m-btn-vehicle').onclick = () => this.toggleVehicle();
+    document.getElementById('m-btn-phone').onclick = () => {
+      if (this.mode === GameMode.PLAYING) {
+        this.mode = GameMode.PHONE;
+        this.renderPhoneTab('missions');
+        document.getElementById('phone-modal').classList.remove('hidden');
+      }
+    };
+  }
+}
+
+new SolarisEngine();
+  </script>
+</body>
+</html>
